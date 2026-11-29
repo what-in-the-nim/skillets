@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 
-SCRIPT = Path(__file__).with_name("review_pr.py")
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "gitea_review.py"
 SPEC = importlib.util.spec_from_file_location("review_pr", SCRIPT)
 review_pr = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(review_pr)
@@ -66,7 +66,7 @@ class ReviewPrTest(unittest.TestCase):
         """Resolve the repository from Git and save only a valid PR response."""
         pr = {
             "title": "Change", "head": {"sha": "abc", "ref": "feature"},
-            "base": {"ref": "dev", "repo": {"full_name": "owner/repo", "html_url": "https://git.example/owner/repo"}},
+            "base": {"ref": "dev", "sha": "def", "repo": {"full_name": "owner/repo", "html_url": "https://git.example/owner/repo"}},
             "user": {"login": "author"},
         }
         with tempfile.TemporaryDirectory() as temp:
@@ -80,6 +80,7 @@ class ReviewPrTest(unittest.TestCase):
                 self.assertEqual(api.call_args.args[0][2:4], ["--remote", "origin"])
                 self.assertEqual(api.call_args.args[0][-1], "repos/owner/repo/pulls/42")
                 self.assertEqual(json.loads(printed.getvalue())["head"], "abc")
+                self.assertEqual(json.loads(printed.getvalue())["base_sha"], "def")
                 self.assertEqual(json.loads(printed.getvalue())["author"], "author")
                 self.assertEqual(json.loads(output.read_text()), pr)
 
@@ -121,12 +122,17 @@ class ReviewPrTest(unittest.TestCase):
             (work / "app.py").write_text("first\n")
             run("git", "add", ".", cwd=work)
             run("git", "commit", "-m", "base", cwd=work)
-            run("git", "push", "-u", "origin", "dev", cwd=work)
+            merge_base, _ = run("git", "rev-parse", "HEAD", cwd=work)
             run("git", "checkout", "-b", "feature", cwd=work)
-            (work / "app.py").write_text("first\nsecond\n")
+            (work / "app.py").write_text("second\nthird")
             run("git", "commit", "-am", "change", cwd=work)
             head, _ = run("git", "rev-parse", "HEAD", cwd=work)
             run("git", "push", "-u", "origin", "feature", cwd=work)
+            run("git", "checkout", "dev", cwd=work)
+            (work / "README.md").write_text("Context changed at base\n")
+            run("git", "commit", "-am", "advance base", cwd=work)
+            base, _ = run("git", "rev-parse", "HEAD", cwd=work)
+            run("git", "push", "-u", "origin", "dev", cwd=work)
 
             _, error = run(sys.executable, str(SCRIPT), "prepare", "--source", "feature",
                            "--expected-head", head, "--repo-url", "https://git.example/o/r", cwd=work, ok=False)
@@ -139,7 +145,11 @@ class ReviewPrTest(unittest.TestCase):
             self.assertIn("app.py", (bundle / "files.txt").read_text())
             self.assertIn("+second", (bundle / "diff.patch").read_text())
             for name, value in {
-                "pr.json": {"title": "Change", "head": {"sha": head}, "base": {"ref": "dev"}},
+                "pr.json": {
+                    "title": "Change",
+                    "head": {"sha": head, "repo": {"html_url": "https://git.example/fork/r"}},
+                    "base": {"ref": "dev", "sha": base},
+                },
                 "gitea-files.json": [{"filename": "app.py"}],
                 "reviews.json": [{"id": 12}],
                 "discussion.json": [{}],
@@ -150,6 +160,8 @@ class ReviewPrTest(unittest.TestCase):
             summary_text, _ = run(sys.executable, str(SCRIPT), "intake", "--bundle", str(bundle), cwd=work)
             summary = json.loads(summary_text)
             self.assertEqual(summary["changed_files"], ["app.py"])
+            self.assertEqual(summary["base_sha"], base)
+            self.assertEqual(summary["merge_base"], merge_base)
             self.assertEqual(summary["review_ids"], [12])
             self.assertEqual(summary["discussion_comments"], 1)
             self.assertEqual(summary["inline_status"], "complete")
@@ -163,6 +175,11 @@ class ReviewPrTest(unittest.TestCase):
             (bundle / "inline.json").write_text("[]")
             pr_file = bundle / "pr.json"
             pr = json.loads(pr_file.read_text())
+            pr["base"]["sha"] = merge_base
+            pr_file.write_text(json.dumps(pr))
+            _, error = run(sys.executable, str(SCRIPT), "intake", "--bundle", str(bundle), cwd=work, ok=False)
+            self.assertIn("Gitea PR refs differ", error)
+            pr["base"]["sha"] = base
             pr["review_comments"] = 1
             pr_file.write_text(json.dumps(pr))
             _, error = run(sys.executable, str(SCRIPT), "intake", "--bundle", str(bundle), cwd=work, ok=False)
@@ -183,38 +200,30 @@ class ReviewPrTest(unittest.TestCase):
             self.addCleanup(shutil.rmtree, other_bundle, True)
             self.assertIn('"target": "upstream/dev"', (other_bundle / "manifest.json").read_text())
 
-            draft = root / "draft.md"
-            draft.write_text("Fix this.\n\n{{code:app.py:L2-L2}}\n")
-            body_path, _ = run(sys.executable, str(SCRIPT), "format", "--bundle", str(bundle),
-                               "--draft", str(draft), cwd=work)
-            self.assertIn(f"https://git.example/o/r/src/commit/{head}/app.py#L2-L2",
-                          Path(body_path).read_text())
-            draft.write_text("{{code:app.py:L3-L3}}\n")
-            _, error = run(sys.executable, str(SCRIPT), "format", "--bundle", str(bundle),
-                           "--draft", str(draft), cwd=work, ok=False)
+            link_args = (sys.executable, str(SCRIPT), "permalink", "--bundle", str(bundle), "--path", "app.py")
+            current_link, _ = run(*link_args, "--start", "2", cwd=work)
+            self.assertEqual(current_link, f"https://git.example/fork/r/src/commit/{head}/app.py#L2-L2")
+            removed_link, _ = run(*link_args, "--removed", "--start", "1", cwd=work)
+            self.assertEqual(removed_link, f"https://git.example/o/r/src/commit/{merge_base}/app.py#L1-L1")
+            _, error = run(*link_args, "--start", "2", "--end", "3", cwd=work, ok=False)
             self.assertIn("code range is absent", error)
-            self.assertFalse(Path(body_path).exists())
-            draft.write_text("See {{code:app.py:L2-L2}} here.\n")
-            _, error = run(sys.executable, str(SCRIPT), "format", "--bundle", str(bundle),
-                           "--draft", str(draft), cwd=work, ok=False)
-            self.assertIn("own line", error)
-            draft.write_text("Fix this.\n\n{{code:app.py:L2-L2}}\n")
-            run(sys.executable, str(SCRIPT), "format", "--bundle", str(bundle),
-                "--draft", str(draft), cwd=work)
             ready, _ = run(sys.executable, str(SCRIPT), "preflight", "--bundle", str(bundle),
-                           "--current-pr-head", head, "--current-pr-base", "dev", cwd=work)
+                           "--current-pr-head", head, "--current-pr-base", "dev", "--current-pr-base-sha", base, cwd=work)
             self.assertEqual(ready, "ready")
 
+            _, error = run(sys.executable, str(SCRIPT), "preflight", "--bundle", str(bundle),
+                           "--current-pr-head", head, "--current-pr-base", "dev", "--current-pr-base-sha", merge_base, cwd=work, ok=False)
+            self.assertIn("PR base SHA changed", error)
             run(sys.executable, str(SCRIPT), "preflight", "--bundle", str(bundle),
-                "--current-pr-head", "0" * 40, "--current-pr-base", "dev", cwd=work, ok=False)
+                "--current-pr-head", "0" * 40, "--current-pr-base", "dev", "--current-pr-base-sha", base, cwd=work, ok=False)
             run(sys.executable, str(SCRIPT), "preflight", "--bundle", str(bundle),
-                "--current-pr-head", head, "--current-pr-base", "main", cwd=work, ok=False)
+                "--current-pr-head", head, "--current-pr-base", "main", "--current-pr-base-sha", base, cwd=work, ok=False)
             run("git", "checkout", "dev", cwd=work)
             (work / "README.md").write_text("New base context\n")
             run("git", "commit", "-am", "move base", cwd=work)
             run("git", "push", "origin", "dev", cwd=work)
             _, error = run(sys.executable, str(SCRIPT), "preflight", "--bundle", str(bundle),
-                           "--current-pr-head", head, "--current-pr-base", "dev", cwd=work, ok=False)
+                           "--current-pr-head", head, "--current-pr-base", "dev", "--current-pr-base-sha", base, cwd=work, ok=False)
             self.assertIn("target changed", error)
 
 

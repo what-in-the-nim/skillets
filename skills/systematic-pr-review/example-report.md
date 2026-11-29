@@ -1,0 +1,86 @@
+# AI PR Review — CHANGES_REQUIRED
+
+| Metadata | Value |
+| --- | --- |
+| PR | 142 |
+| Base / head | abcdef0 / abcdef1 |
+| Phase | discovery |
+| Risk | MEDIUM |
+| Rounds | 2/2 |
+| Clean rounds | 1/1 |
+| Human review | Not required by skill |
+| Review incomplete | Yes |
+
+## Executive summary
+
+Example review of session cleanup.
+
+| Findings | CRITICAL | HIGH | MEDIUM | LOW |
+| --- | --- | --- | --- | --- |
+| Open | 0 | 1 | 0 | 0 |
+| Resolved | 0 | 0 | 0 | 0 |
+
+## Actionable findings
+
+### [HIGH] F-001 — Duplicate cleanup
+
+- **Location:** session.py:42
+- **Status:** OPEN
+- **Origin:** ORIGINAL_PR
+- **Blocking:** True
+- **Blocking rationale:** High severity PR defect
+- **Confidence:** High
+- **Root cause:** Cleanup is not idempotent
+- **Failure scenario:** Concurrent cancellation closes the resource twice
+- **Evidence:** Both handlers call close
+- **Expected behavior:** Close once
+- **Recommended fix:** Make cleanup idempotent
+- **Verification:** Concurrent cancellation test
+
+## Review coverage
+
+1/1 applicable obligations examined. This is not proof of correctness.
+
+<details>
+<summary>Evidence ledger</summary>
+
+| ID | Obligation | Evidence | Status |
+| --- | --- | --- | --- |
+| O-001 | Cleanup is idempotent | Both handlers call close | FAIL |
+
+</details>
+
+## Verification checks
+
+| Check | Required | Result | Evidence |
+| --- | --- | --- | --- |
+| pytest | True | NOT RUN | Example only |
+
+## Review execution and cost
+
+<details>
+<summary>Models, effort and usage</summary>
+
+| Role / round | Actual model | Actual effort | New findings |
+| --- | --- | --- | --- |
+| Primary | Sol | medium | 1 |
+
+- Independence: Sequential passes
+- Usage: unavailable
+- Budget exhausted: False
+
+</details>
+
+## Limitations
+
+- Illustrative data only
+
+## Merge recommendation
+
+**CHANGES_REQUIRED**
+
+Resolve blocking findings and failed checks.
+
+Review remains incomplete.
+
+<!-- systematic-pr-review: 142 -->

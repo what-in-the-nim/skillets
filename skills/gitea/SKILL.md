@@ -24,7 +24,7 @@ Use YAML or JSON output for downstream processing. Quote API endpoints containin
 
 For reviews, fetch the full diff with `tea pulls "$N" --fields diff --output simple`. If that output is empty or incomplete, use `tea api "repos/{owner}/{repo}/pulls/$N.diff" --output /tmp/pr-$N.diff`. Check that the saved patch is non-empty and accounts for the PR's changed-file list before reviewing it.
 
-Use dedicated approve/reject commands for non-interactive verdicts; `tea pulls review` requires interaction. A normal `tea comments add` comment is distinct from a pull-request review. The review workflow lives in [review-pr](../review-pr/SKILL.md).
+Use dedicated approve/reject commands for non-interactive verdicts; `tea pulls review` requires interaction. A normal `tea comments add` comment is distinct from a pull-request review. The review workflow lives in [systematic-pr-review](../systematic-pr-review/SKILL.md).
 
 ## Read, change, verify
 

@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""Prepare a PR review bundle and validate its published body."""
+"""Collect Gitea review evidence and verify commit links and review refs."""
 
 import argparse
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tempfile
 from urllib.parse import quote, urlsplit
-
-
-CODE_MARKER = re.compile(r"\{\{(code|base-code):([^:{}]+):L(\d+)-L(\d+)\}\}")
 
 
 def git(*args):
@@ -45,7 +41,7 @@ def lookup(args):
     try:
         summary = {
             "title": pr["title"], "head": pr["head"]["sha"],
-            "head_ref": pr["head"]["ref"], "base": pr["base"]["ref"],
+            "head_ref": pr["head"]["ref"], "base": pr["base"]["ref"], "base_sha": pr["base"]["sha"],
             "repo_url": pr["base"]["repo"]["html_url"],
             "author": pr["user"]["login"], "pr_file": args.output,
         }
@@ -97,20 +93,17 @@ def prepare(args):
     source_sha, target_sha = ref_sha(args.source), ref_sha(args.target)
     if args.expected_head and source_sha != args.expected_head:
         raise ValueError("source ref differs from the Gitea PR head")
-    comparison = f"{args.target}...{args.source}"
-    changed = [os.fsdecode(p) for p in git("diff", "--name-only", "-z", comparison).split(b"\0") if p]
-    docs = [root / name for name in ("CONTEXT.md", "INTEGRATION.md", "README.md")]
-    docs += [root / name / "README.md" for name in sorted({p.split("/", 1)[0] for p in changed if "/" in p})]
+    merge_base = git("merge-base", target_sha, source_sha).decode().strip()
+    comparison = (merge_base, source_sha)
+    changed = [os.fsdecode(p) for p in git("diff", "--name-only", "-z", *comparison).split(b"\0") if p]
     bundle = Path(tempfile.mkdtemp(prefix="review-pr-"))
-    (bundle / "diff.patch").write_bytes(git("diff", comparison))
-    (bundle / "files.txt").write_bytes(git("diff", "--name-status", comparison))
-    (bundle / "commits.txt").write_bytes(git("log", f"{args.target}..{args.source}", "--oneline"))
+    (bundle / "diff.patch").write_bytes(git("diff", "--no-ext-diff", "--no-textconv", *comparison))
+    (bundle / "files.txt").write_bytes(git("diff", "--name-status", *comparison))
     manifest = {
         "root": str(root), "source": args.source, "target": args.target,
-        "source_sha": source_sha, "target_sha": target_sha,
+        "source_sha": source_sha, "target_sha": target_sha, "merge_base": merge_base,
         "expected_head": args.expected_head, "repo_url": args.repo_url,
-        "changed_files": changed, "docs": [str(p) for p in docs if p.is_file()],
-        "review_file": str(root / "review-notes" / f"{args.source.replace('/', '-')}-vs-{args.target.replace('/', '-')}.md"),
+        "changed_files": changed,
     }
     (bundle / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(bundle)
@@ -189,7 +182,9 @@ def intake(args):
     reviews = read_json("reviews.json")
     discussion = read_json("discussion.json")
     inline = read_json("inline.json")
-    if pr["head"]["sha"] != manifest["source_sha"] or pr["base"]["ref"] != manifest["target"].split("/", 1)[-1]:
+    if (pr["head"]["sha"] != manifest["source_sha"]
+            or pr["base"]["ref"] != manifest["target"].split("/", 1)[-1]
+            or pr["base"].get("sha") != manifest["target_sha"]):
         raise ValueError("Gitea PR refs differ from the prepared bundle; review the current PR")
     if not all(isinstance(items, list) for items in (files, reviews, discussion)):
         raise ValueError("Gitea files, reviews, and discussion responses must be lists")
@@ -209,6 +204,7 @@ def intake(args):
         raise ValueError("Gitea PR diff is empty")
     print(json.dumps({
         "title": pr["title"], "head": pr["head"]["sha"], "base": pr["base"]["ref"],
+        "base_sha": manifest["target_sha"], "merge_base": manifest["merge_base"],
         "changed_files": manifest["changed_files"],
         "review_ids": [item["id"] for item in reviews],
         "discussion_comments": len(discussion), "inline_comments": inline_count,
@@ -217,43 +213,33 @@ def intake(args):
     }))
 
 
-def format_body(args):
-    """Replace code markers with verified Gitea preview permalinks."""
+def permalink(args):
+    """Print the link to a checked range at the head or merge base."""
     bundle, manifest = load_bundle(args.bundle)
-    output = bundle / "body.md"
-    output.unlink(missing_ok=True)
-    repo_url = manifest["repo_url"]
+    if args.removed:
+        repo_url = manifest["repo_url"]
+        commit = manifest["merge_base"]
+    else:
+        pr = json.loads((bundle / "pr.json").read_text())
+        repo_url = (pr["head"].get("repo") or {}).get("html_url")
+        commit = manifest["source_sha"]
     if not repo_url or urlsplit(repo_url).scheme not in ("http", "https") or not urlsplit(repo_url).netloc:
-        raise ValueError("prepare with the Gitea repository web URL before formatting")
-    draft = Path(args.draft).read_text()
-
-    def replace(match):
-        """Resolve one marker against the reviewed commit's file content."""
-        line_start = draft.rfind("\n", 0, match.start()) + 1
-        line_end = draft.find("\n", match.end())
-        line_end = len(draft) if line_end < 0 else line_end
-        if draft[line_start:line_end].strip() != match.group():
-            raise ValueError("put each code marker on its own line")
-        kind, path, start_text, end_text = match.groups()
-        start, end = int(start_text), int(end_text)
-        if start < 1 or end < start or end - start >= 20:
-            raise ValueError(f"invalid code range: {match.group()}")
-        sha = manifest["source_sha"] if kind == "code" else manifest["target_sha"]
-        content = git("show", f"{sha}:{path}")
-        if b"\0" in content or end > len(content.splitlines()):
-            raise ValueError(f"code range is absent or binary: {match.group()}")
-        return f"{repo_url.rstrip('/')}/src/commit/{sha}/{quote(path, safe='/')}#L{start}-L{end}"
-
-    body = CODE_MARKER.sub(replace, draft)
-    if "{{" in body or "}}" in body:
-        raise ValueError("unresolved placeholder in draft")
-    output.write_text(body)
-    print(output)
+        raise ValueError("Gitea has no web URL for the repository containing this commit")
+    start, end = args.start, args.end if args.end is not None else args.start
+    if start < 1 or end < start:
+        raise ValueError("invalid code range")
+    content = git("cat-file", "blob", f"{commit}:{args.path}")
+    line_count = content.count(b"\n")
+    if content and not content.endswith(b"\n"):
+        line_count += 1
+    if b"\0" in content or end > line_count:
+        raise ValueError("code range is absent or binary")
+    print(f"{repo_url.rstrip('/')}/src/commit/{commit}/{quote(args.path, safe='/')}#L{start}-L{end}")
 
 
 def preflight(args):
     """Stop publication when a reviewed ref or PR head has changed."""
-    bundle, manifest = load_bundle(args.bundle)
+    _, manifest = load_bundle(args.bundle)
     refresh(manifest["target"])
     refresh(manifest["source"])
     if ref_sha(manifest["source"]) != manifest["source_sha"]:
@@ -269,8 +255,8 @@ def preflight(args):
             raise ValueError("Gitea PR head changed; review the new diff")
         if args.current_pr_base != manifest["target"].split("/", 1)[-1]:
             raise ValueError("Gitea PR base changed; review the new diff")
-    if not (bundle / "body.md").is_file():
-        raise ValueError("format the review body before preflight")
+        if args.current_pr_base_sha != manifest["target_sha"]:
+            raise ValueError("Gitea PR base SHA changed or is missing; review the current PR")
     print("ready")
 
 
@@ -296,14 +282,18 @@ def main():
     summary = commands.add_parser("intake")
     summary.add_argument("--bundle", required=True)
     summary.set_defaults(action=intake)
-    fmt = commands.add_parser("format")
-    fmt.add_argument("--bundle", required=True)
-    fmt.add_argument("--draft", required=True)
-    fmt.set_defaults(action=format_body)
+    link = commands.add_parser("permalink")
+    link.add_argument("--bundle", required=True)
+    link.add_argument("--path", required=True)
+    link.add_argument("--start", type=int, required=True)
+    link.add_argument("--end", type=int)
+    link.add_argument("--removed", action="store_true")
+    link.set_defaults(action=permalink)
     check = commands.add_parser("preflight")
     check.add_argument("--bundle", required=True)
     check.add_argument("--current-pr-head")
     check.add_argument("--current-pr-base")
+    check.add_argument("--current-pr-base-sha")
     check.set_defaults(action=preflight)
     args = parser.parse_args()
     try:
