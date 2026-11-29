@@ -6,14 +6,22 @@ from pathlib import Path
 def load(p): return json.loads(Path(p).read_text())
 def git(repo,*args): return subprocess.check_output(['git','-C',repo,*args],stderr=subprocess.PIPE).decode('utf-8','surrogateescape')
 def sha(repo,ref): return git(repo,'rev-parse','--verify','--end-of-options',ref+'^{commit}').strip()
-def collect(repo,base,head):
-    b,h=sha(repo,base),sha(repo,head); m=git(repo,'merge-base',b,h).strip()
-    raw=git(repo,'diff','--name-status','-z','-M',m,h).split('\0'); files=[]; i=0
+def collect(repo, base, head, fix_from=None):
+    b, h = sha(repo, base), sha(repo, head)
+    m = git(repo, 'merge-base', b, h).strip()
+    previous = sha(repo, fix_from) if fix_from else None
+    start = previous or m
+    raw=git(repo,'diff','--name-status','-z','-M',start,h).split('\0'); files=[]; i=0
     while i<len(raw) and raw[i]:
         status=raw[i]; i+=1; paths=[raw[i]]; i+=1
         if status.startswith(('R','C')): paths.append(raw[i]); i+=1
         files.append({'status':status,'paths':paths})
-    return {'base_sha':b,'head_sha':h,'merge_base':m,'files':files,'stat':git(repo,'diff','--stat',m,h),'patch':git(repo,'diff','--no-ext-diff','--no-textconv',m,h)}
+    scope = {'base_sha': b, 'head_sha': h, 'merge_base': m, 'files': files,
+             'stat': git(repo, 'diff', '--stat', start, h),
+             'patch': git(repo, 'diff', '--no-ext-diff', '--no-textconv', start, h)}
+    if previous:
+        scope['fix_from'] = previous
+    return scope
 
 
 def anchor(repo, ref, path, snippet):
@@ -67,10 +75,13 @@ def usage(rows):
     return {'runs':len(rows),'totals':totals,'note':'Reported telemetry only; cached input may be a subset of input. Do not add them.'}
 def publish(a):
     if not a.confirm: raise ValueError('Explicit --confirm required after user authorization')
-    d=load(a.review); from render_report import render
-    scope = load(a.scope) if a.scope else None
-    accepted = load(a.accepted_findings) if a.accepted_findings else None
-    body=render(d, scope, accepted); token=os.environ['PR_REVIEW_TOKEN']; root=a.url.rstrip('/')
+    from render_report import render, review_marker
+    d = load(a.review)
+    scope = load(a.scope)
+    accepted = load(a.accepted_findings)
+    passes = [load(path) for path in a.candidate_pass]
+    body = render(d, scope, accepted, final_head=d['head_sha'], candidate_passes=passes)
+    token=os.environ['PR_REVIEW_TOKEN']; root=a.url.rstrip('/')
     if urllib.parse.urlsplit(root).scheme!='https': raise ValueError('HTTPS required')
     if not str(d['pr']).isdigit(): raise ValueError('Numeric PR required')
     repo='/repos/'+ '/'.join(urllib.parse.quote(x,safe='') for x in (a.owner,a.repo)); pr=str(d['pr']); api=root+('/api/v1' if a.provider=='gitea' else '')
@@ -80,7 +91,9 @@ def publish(a):
     def req(path,method='GET',data=None):
         r=urllib.request.Request(api+path,data=None if data is None else json.dumps(data).encode(),headers={'Authorization':('token ' if a.provider=='gitea' else 'Bearer ')+token,'Content-Type':'application/json','Accept':'application/json','User-Agent':'systematic-pr-review'},method=method)
         with opener.open(r,timeout=30) as f: return json.load(f)
-    me=req('/user')['id']; marker=f'<!-- systematic-pr-review: {pr} -->'; matches=[]
+    me = req('/user')['id']
+    marker = review_marker(pr, scope)
+    matches = []
     for page in range(1,101):
         comments=req(repo+f'/issues/{pr}/comments?page={page}&'+('limit=50' if a.provider=='gitea' else 'per_page=50'))
         if not comments: break
@@ -100,6 +113,7 @@ def publish(a):
 def main():
     p=argparse.ArgumentParser(); s=p.add_subparsers(dest='cmd',required=True)
     q=s.add_parser('collect'); q.add_argument('base'); q.add_argument('head'); q.add_argument('--repo',default='.')
+    q.add_argument('--fix-from', help='Previous reviewed head for a fix-only diff')
     resolve = s.add_parser('anchor')
     resolve.add_argument('commit')
     resolve.add_argument('path')
@@ -110,11 +124,12 @@ def main():
     q=s.add_parser('compare'); q.add_argument('old'); q.add_argument('new')
     q=s.add_parser('usage'); q.add_argument('records')
     q=s.add_parser('publish'); q.add_argument('review'); q.add_argument('--provider',required=True,choices=['gitea','github']); q.add_argument('--url',required=True); q.add_argument('--owner',required=True); q.add_argument('--repo',required=True); q.add_argument('--confirm',action='store_true')
-    q.add_argument('--scope', help='Pinned Git inventory from collect')
-    q.add_argument('--accepted-findings', help='Validated finding inventory from adjudication')
+    q.add_argument('--scope', required=True, help='Pinned Git inventory from collect')
+    q.add_argument('--accepted-findings', required=True, help='Adjudicated findings and candidate decisions')
+    q.add_argument('--candidate-pass', action='append', required=True, help='One reviewer pass JSON file (repeat for all passes)')
     a=p.parse_args()
     try:
-        if a.cmd=='collect': out=collect(a.repo,a.base,a.head)
+        if a.cmd=='collect': out=collect(a.repo,a.base,a.head,a.fix_from)
         elif a.cmd == 'anchor': out = anchor(a.repo, a.commit, a.path, a.snippet_file.read_bytes())
         elif a.cmd=='plan': out=plan(a.risk,a.provider)
         elif a.cmd=='merge': out=merge(load(a.previous),[load(x) for x in a.batches])

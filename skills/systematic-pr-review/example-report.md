@@ -4,6 +4,8 @@
 | --- | --- |
 | PR | 142 |
 | Base / head | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa / bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb |
+| Scope | Full PR or branch |
+| Report | Finalized |
 | Phase | discovery |
 | Risk | MEDIUM |
 | Rounds | 2/2 |
@@ -21,6 +23,8 @@ Example review of session cleanup.
 | Resolved | 0 | 0 | 0 | 0 |
 
 ## Actionable findings
+
+1 candidates reconciled. 1 accepted, 0 duplicates, 0 rejected.
 
 ### [HIGH] F-001 — Duplicate cleanup
 

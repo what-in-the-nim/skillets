@@ -13,9 +13,9 @@ python3 scripts/review_tools.py anchor HEAD_SHA src/session.py snippet.txt --rep
 python3 scripts/review_tools.py merge prior-findings.json pass-a.json pass-b.json
 python3 scripts/review_tools.py compare previous-review.json review.json
 python3 scripts/review_tools.py usage usage-records.json
-python3 scripts/render_report.py review.json --scope scope.json --accepted-findings accepted.json -o review.md
 ```
 
+- `collect --fix-from PREVIOUS_HEAD` inventories the exact fix delta. Keep the actual PR base and final head as the two positional arguments. Verify removals against `PREVIOUS_HEAD`.
 - `plan` requests Luna/Sol/Astra for OpenAI or Haiku/Sonnet/Opus for Claude. Use a supported mini for budget work, a supported GPT-6.2 or Sonnet for standard/deep work, and Pro/Opus for authorized escalation. Use medium effort for audit, high for disputed findings. Record the actual model and effort.
 - `anchor` matches a unique exact snippet, preserving indentation. Use the merge-base SHA for removed lines. For missing or ambiguous matches, obtain a more precise snippet or disclose an unverified location.
 - `merge` takes arrays of findings with validated root-cause `fingerprint` values. Use `[]` for the first review. Adjudicate conflicts before rendering.
@@ -30,16 +30,32 @@ Record applicable repository rules and their path scopes in `rules.json`. Prefer
 
 For long runs, keep `scope.json`, the pinned diff, `rules.json`, intent, and pass assignments in an authorized scratch directory. Save each completed pass's findings, obligation evidence, and file coverage to its own JSON file. Resume only when repository, phase, base/head, resolved rules, intent, and assignments match. Recompute scope and rules and compare the recorded inputs. Rerun missing or unreadable passes. Use fix verification when revisions change.
 
-## Report and publish
+## Lifecycle coverage
 
-Reproduce [example-report.md](example-report.md) with `example.json --scope example-scope.json --accepted-findings example.json`. For live reviews, pass the Git inventory to `--scope` and the adjudicated findings to `--accepted-findings`. The latter accepts an array or an object with `findings`. Include carried findings during re-review. The renderer checks IDs, severity, status, and blocking flags. Use `[]` after adjudicating zero findings.
+Put each affected invariant in `review.json` under `lifecycle` with `invariant` and `states`, a map from state or transition to a distinct obligation ID. For outbound call ownership, chart pending origination, acknowledged channel, media startup, and active media. Include relevant failures and transitions from the actual code. A planned state lacking obligation evidence prevents a clean verdict.
 
-Provide `file_coverage` entries with `path`, `status`, and `evidence`. Use the destination path for renames and the original path for deletions. Omitted files become `UNREVIEWED`. For verification, add `previous_head`, `tracking` (`id`, `previous`, `current`, `evidence`), and `invalidated_obligations`. Without Python, reconcile both inventories manually and use [the report template](REPORT_TEMPLATE.md).
+## Finalize
+
+Resolve `FINAL_HEAD` independently from the actual checkout or fresh PR metadata. Save each pass as `{"head_sha":"…", "candidates":[{"id":"P1-C1", "evidence":"…"}]}`. Use unique candidate IDs across passes and include all passes, even those with zero findings. At least one pass must cover `FINAL_HEAD`.
+
+Save `accepted.json` with `head_sha`, final `findings`, and `decisions`. Each decision has `candidate_id`, `status` (`ACCEPTED`, `DUPLICATE`, or `REJECTED`), `reason`, and `finding_id` for accepted findings and duplicates. Include earlier findings in verification tracking and adjudicate earlier candidates carried into this run.
+
+```sh
+python3 scripts/render_report.py review.json --scope scope.json --accepted-findings accepted.json \
+  --candidate-pass pass-a.json --candidate-pass pass-b.json --final-head FINAL_HEAD -o review.md
+```
+
+Provide `file_coverage` entries with `path`, `status`, and `evidence`. Use the destination for renames and original path for deletions. Verification also needs `previous_head`, `tracking` (`id`, `previous`, `current`, `evidence`), and `invalidated_obligations`. Fix-only reports use their own verdict and comment marker. Full PR verdicts use full inventory coverage. Without finalization, return a draft using [the report template](REPORT_TEMPLATE.md).
+
+For the [example report](example-report.md), use `example.json` for the report, adjudication and a single pass, `example-scope.json` for scope, and the example's full head SHA.
+
+## Publish
 
 Prefer host-native posting. The optional publisher requires explicit authorization and a dedicated bot credential in `PR_REVIEW_TOKEN`.
 
 ```sh
-python3 scripts/review_tools.py publish review.json --scope scope.json --accepted-findings accepted.json --provider gitea \
+python3 scripts/review_tools.py publish review.json --scope scope.json --accepted-findings accepted.json \
+  --candidate-pass pass-a.json --candidate-pass pass-b.json --provider gitea \
   --url https://gitea.example.com --owner team --repo project --confirm
 ```
 

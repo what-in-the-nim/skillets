@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Render review JSON to Markdown; no dependencies or network access."""
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
 import re
 
 SEVERITIES = ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW')
+FULL_SHA = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
 
 def cell(value):
     return str(value).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('|', r'\|').replace('\n', ' ').replace('\r', ' ')
@@ -16,6 +18,55 @@ def table(headers, rows):
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def has_text(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def review_marker(pr, scope):
+    suffix = ' fix-only' if scope and scope.get('fix_from') else ''
+    return f'<!-- systematic-pr-review: {pr}{suffix} -->'
+
+
+def reconcile_candidates(review, adjudication, passes):
+    require(any(batch['head_sha'] == review['head_sha'] for batch in passes),
+            'A reviewer pass for the final head is required')
+    candidates = set()
+    for batch in passes:
+        require(FULL_SHA.fullmatch(batch['head_sha']), 'Reviewer pass requires a full head SHA')
+        require(isinstance(batch['candidates'], list), 'Reviewer pass requires a candidate array')
+        for candidate in batch['candidates']:
+            candidate_id = candidate['id']
+            require(has_text(candidate_id) and candidate_id not in candidates, 'Invalid or duplicate candidate ID')
+            require(has_text(candidate['evidence']), f'Candidate evidence required: {candidate_id}')
+            candidates.add(candidate_id)
+
+    findings = {finding['id'] for finding in review['findings']}
+    carried = {row['id'] for row in review.get('tracking', [])
+               if review['phase'] == 'verification' and row['previous'] in ('OPEN', 'RESOLVED', 'REOPENED')}
+    decisions = {}
+    accepted = set()
+    require(isinstance(adjudication['decisions'], list), 'Adjudication requires a decision array')
+    for decision in adjudication['decisions']:
+        candidate_id, status = decision['candidate_id'], decision['status']
+        require(candidate_id in candidates and candidate_id not in decisions,
+                f'Unknown or repeated candidate decision: {candidate_id}')
+        require(status in ('ACCEPTED', 'DUPLICATE', 'REJECTED'), f'Invalid candidate decision: {candidate_id}')
+        require(has_text(decision.get('reason')), f'Candidate decision needs a reason: {candidate_id}')
+        if status != 'REJECTED':
+            finding_id = decision.get('finding_id')
+            require(finding_id in findings, f'Candidate decision must cite a reported finding: {candidate_id}')
+            if status == 'ACCEPTED':
+                require(finding_id not in accepted, f'Multiple accepted candidates for {finding_id}')
+                accepted.add(finding_id)
+        decisions[candidate_id] = status
+
+    require(candidates == decisions.keys(), f'Undecided candidates: {sorted(candidates - decisions.keys())}')
+    require(findings <= accepted | carried, f'Findings without accepted candidates: {sorted(findings - accepted - carried)}')
+    counts = Counter(decisions.values())
+    return (f'{len(candidates)} candidates reconciled. {counts["ACCEPTED"]} accepted, '
+            f'{counts["DUPLICATE"]} duplicates, {counts["REJECTED"]} rejected.')
 
 
 def file_coverage(review, scope):
@@ -30,7 +81,7 @@ def file_coverage(review, scope):
         require(path in files, f'Coverage path is outside the pinned inventory: {path}')
         require(path not in coverage, f'Duplicate file coverage: {path}')
         require(status in ('REVIEWED', 'EXCLUDED', 'UNREVIEWED'), f'Invalid coverage status: {path}')
-        require(isinstance(evidence, str) and evidence.strip(), f'File coverage evidence required: {path}')
+        require(has_text(evidence), f'File coverage evidence required: {path}')
         coverage[path] = (status, evidence)
     rows = [(label, *coverage.get(path, ('UNREVIEWED', 'No coverage entry')))
             for path, label in files.items()]
@@ -43,7 +94,23 @@ def file_coverage(review, scope):
     return [summary, *details], unreviewed == 0
 
 
-def render(d, scope=None, accepted_findings=None):
+def lifecycle_coverage(review):
+    obligations = {entry['id']: entry['status'] for entry in review['obligations']}
+    rows = []
+    for invariant in review.get('lifecycle', []):
+        states = invariant['states']
+        require(isinstance(states, dict) and states and all(has_text(value) for value in states.values()),
+                'Lifecycle invariants need a state-to-obligation map')
+        require(len(states) == len(set(states.values())), 'Assign a distinct obligation per lifecycle state')
+        rows.extend((invariant['invariant'], state, obligation, obligations.get(obligation, 'UNVERIFIED'))
+                    for state, obligation in states.items())
+    if not rows:
+        return [], True
+    return ['### Lifecycle coverage', table(['Invariant', 'State', 'Obligation', 'Status'], rows)], all(
+        status != 'UNVERIFIED' for _, _, _, status in rows)
+
+
+def render(d, scope=None, accepted_findings=None, *, final_head=None, candidate_passes=()):
     for k in ('pr', 'base_sha', 'head_sha', 'phase', 'risk', 'summary', 'rounds', 'round_cap', 'clean_rounds', 'clean_required', 'budget_exhausted', 'findings', 'obligations', 'checks', 'models', 'limitations', 'independence'):
         require(k in d, f'Missing field: {k}')
     require(re.fullmatch(r'[A-Za-z0-9_.:/#-]+', str(d['pr'])), 'Invalid PR identifier')
@@ -60,6 +127,20 @@ def render(d, scope=None, accepted_findings=None):
     fs, obs = d['findings'], d['obligations']
     for items in (fs,obs):
         require(len({x['id'] for x in items}) == len(items), 'Duplicate IDs')
+    fix_from = scope.get('fix_from') if scope is not None else None
+    if fix_from is not None:
+        require(d['phase'] == 'verification' and d.get('previous_head') == fix_from,
+                'Fix-only inventory must match the previous reviewed head')
+    reconciliation = None
+    if final_head is not None:
+        require(FULL_SHA.fullmatch(final_head) and final_head == d['head_sha'] and FULL_SHA.fullmatch(d['base_sha']),
+                'Final head must be the reviewed full SHA, with a full base SHA')
+        require(scope is not None, 'Final reports require a pinned Git inventory')
+        require(isinstance(accepted_findings, dict) and accepted_findings.get('head_sha') == final_head,
+                'Final reports require adjudication for the final head')
+        if d['phase'] == 'verification':
+            require(FULL_SHA.fullmatch(d['previous_head']), 'Verification requires a full previous head SHA')
+        reconciliation = reconcile_candidates(d, accepted_findings, candidate_passes)
     if accepted_findings is not None:
         if isinstance(accepted_findings, dict):
             require(not accepted_findings.get('requires_adjudication'), 'Finding adjudication is incomplete')
@@ -91,38 +172,59 @@ def render(d, scope=None, accepted_findings=None):
     applicable = [o for o in obs if o['status']!='NA']
     examined = sum(o['status'] in ('PASS','FAIL') for o in applicable)
     coverage, files_complete = file_coverage(d, scope)
-    incomplete = (not files_complete or accepted_findings is None or d['budget_exhausted']
+    lifecycle, lifecycle_complete = lifecycle_coverage(d)
+    incomplete = (final_head is None or not files_complete or not lifecycle_complete or d['budget_exhausted']
                   or not obs or examined != len(applicable)
                   or d['clean_rounds'] < d['clean_required'] or any(c['required'] and c['result']=='NOT RUN' for c in d['checks']))
     blocked = any(f['blocking'] for f in opened) or any(o['status']=='FAIL' for o in obs) or any(c['required'] and c['result']=='FAIL' for c in d['checks'])
     verdict = 'CHANGES_REQUIRED' if blocked else 'INCOMPLETE' if incomplete else 'NO_BLOCKING_FINDINGS'
     human = d['risk']=='CRITICAL'
-    lines = [f'# AI PR Review — {verdict}', table(['Metadata','Value'], [('PR',d['pr']),('Base / head',d['base_sha']+' / '+d['head_sha']),('Phase',d['phase']),('Risk',d['risk']),('Rounds',f"{d['rounds']}/{d['round_cap']}"),('Clean rounds',f"{d['clean_rounds']}/{d['clean_required']}"),('Human review','Required' if human else 'Not required by skill'),('Review incomplete','Yes' if incomplete else 'No')]), '## Executive summary',cell(d['summary']),table(['Findings',*SEVERITIES],[(label,*[sum(f['severity']==s for f in items) for s in SEVERITIES]) for label,items in [('Open',opened),('Resolved',[f for f in fs if f['status']=='RESOLVED'])]]),'## Actionable findings']
+    title = 'AI Fix Verification' if fix_from else 'AI PR Review'
+    scope_label = 'Fix delta and listed checks' if fix_from else 'Full PR or branch' if scope is not None else 'Unverified'
+    metadata = [
+        ('PR', d['pr']), ('Base / head', f"{d['base_sha']} / {d['head_sha']}"), ('Scope', scope_label),
+        ('Report', 'Finalized' if final_head else 'Draft'), ('Phase', d['phase']), ('Risk', d['risk']),
+        ('Rounds', f"{d['rounds']}/{d['round_cap']}"), ('Clean rounds', f"{d['clean_rounds']}/{d['clean_required']}"),
+        ('Human review', 'Required' if human else 'Not required by skill'), ('Review incomplete', 'Yes' if incomplete else 'No'),
+    ]
+    totals = []
+    for label, group in [('Open', opened), ('Resolved', [f for f in fs if f['status'] == 'RESOLVED'])]:
+        totals.append((label, *(sum(f['severity'] == severity for f in group) for severity in SEVERITIES)))
+    lines = [f'# {title} — {verdict}', table(['Metadata', 'Value'], metadata),
+             '## Executive summary', cell(d['summary']), table(['Findings', *SEVERITIES], totals), '## Actionable findings']
+    if reconciliation:
+        lines.append(reconciliation)
     if not fs: lines.append('No actionable findings identified within the reviewed scope.')
     for f in sorted(fs,key=lambda f: SEVERITIES.index(f['severity'])):
         lines.append(f"### [{f['severity']}] {cell(f['id'])} — {cell(f['title'])}")
         lines.append('\n'.join(f'- **{label}:** {cell(f[k])}' for label,k in [('Location','location'),('Status','status'),('Origin','origin'),('Blocking','blocking'),('Blocking rationale','blocking_rationale'),('Confidence','confidence'),('Root cause','root_cause'),('Failure scenario','failure'),('Evidence','evidence'),('Expected behavior','expected'),('Recommended fix','fix'),('Verification','verification')]))
-    lines += ['## Review coverage', *coverage, f'{examined}/{len(applicable)} applicable obligations examined. This is not proof of correctness.','<details>\n<summary>Evidence ledger</summary>',table(['ID','Obligation','Evidence','Status'],[(o['id'],o['obligation'],o['evidence'],o['status']) for o in obs]),'</details>','## Verification checks',table(['Check','Required','Result','Evidence'],[(c['name'],c['required'],c['result'],c['evidence']) for c in d['checks']]) if d['checks'] else 'No checks recorded.','## Review execution and cost','<details>\n<summary>Models, effort and usage</summary>',table(['Role / round','Actual model','Actual effort','New findings'],[(m['role'],m.get('model','unknown'),m.get('effort','unknown'),m.get('new_findings','unknown')) for m in d['models']]),f"- Independence: {cell(d['independence'])}\n- Usage: {cell(d.get('usage','unavailable'))}\n- Budget exhausted: {d['budget_exhausted']}",'</details>']
+    lines += ['## Review coverage', *coverage, *lifecycle, f'{examined}/{len(applicable)} applicable obligations examined. This is not proof of correctness.','<details>\n<summary>Evidence ledger</summary>',table(['ID','Obligation','Evidence','Status'],[(o['id'],o['obligation'],o['evidence'],o['status']) for o in obs]),'</details>','## Verification checks',table(['Check','Required','Result','Evidence'],[(c['name'],c['required'],c['result'],c['evidence']) for c in d['checks']]) if d['checks'] else 'No checks recorded.','## Review execution and cost','<details>\n<summary>Models, effort and usage</summary>',table(['Role / round','Actual model','Actual effort','New findings'],[(m['role'],m.get('model','unknown'),m.get('effort','unknown'),m.get('new_findings','unknown')) for m in d['models']]),f"- Independence: {cell(d['independence'])}\n- Usage: {cell(d.get('usage','unavailable'))}\n- Budget exhausted: {d['budget_exhausted']}",'</details>']
     if d['phase']=='verification':
         require('previous_head' in d and 'tracking' in d and 'invalidated_obligations' in d,'Verification requires previous_head, tracking, invalidated_obligations')
         lines += ['## Remediation tracking',f"Previous head: {cell(d['previous_head'])}",table(['ID','Previous','Current','Evidence'],[(t['id'],t['previous'],t['current'],t['evidence']) for t in d['tracking']]),'New finding origins: '+', '.join(f'{origin}: '+(', '.join(cell(f['id']) for f in fs if f['origin']==origin) or 'none') for origin in ('MISSED','INTRODUCED','PRE_EXISTING')),'Invalidated obligations: '+cell(d['invalidated_obligations'])]
     limitations = list(d['limitations'])
+    if final_head is None:
+        limitations.append('Draft. Verify the final head and adjudicate reviewer passes to finalize.')
     if accepted_findings is None:
         limitations.append('Accepted finding inventory unavailable.')
-    lines += ['## Limitations', '\n'.join('- '+cell(x) for x in limitations) or 'None reported.', '## Merge recommendation',f'**{verdict}**', 'Resolve blocking findings and failed checks.' if blocked else 'Complete outstanding coverage and checks.' if incomplete else 'No blocking findings identified; not a guarantee of correctness.', 'Human review required.' if human else '', 'Review remains incomplete.' if incomplete else '', f"<!-- systematic-pr-review: {d['pr']} -->"]
+    lines += ['## Limitations', '\n'.join('- '+cell(x) for x in limitations) or 'None reported.', '## Fix verdict' if fix_from else '## Merge recommendation',f'**{verdict}**', 'Resolve blocking findings and failed checks.' if blocked else 'Complete outstanding coverage and checks.' if incomplete else 'No blocking findings identified in the reviewed scope.', 'Human review required.' if human else '', 'Review remains incomplete.' if incomplete else '', review_marker(d['pr'], scope)]
     return '\n\n'.join(x for x in lines if x)+'\n'
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('input', type=Path)
     p.add_argument('--scope', type=Path, help='Pinned Git inventory from collect')
-    p.add_argument('--accepted-findings', type=Path, help='Validated finding inventory from adjudication')
+    p.add_argument('--accepted-findings', type=Path, help='Adjudicated findings and candidate decisions')
+    p.add_argument('--candidate-pass', type=Path, action='append', default=[], help='One reviewer pass JSON file (repeat for all passes)')
+    p.add_argument('--final-head', help='Full SHA from the final checked-out commit or PR head')
     p.add_argument('-o', '--output', type=Path)
     a=p.parse_args()
     try:
         scope = json.loads(a.scope.read_text()) if a.scope else None
         accepted = json.loads(a.accepted_findings.read_text()) if a.accepted_findings else None
-        report=render(json.loads(a.input.read_text()), scope, accepted)
+        passes = [json.loads(path.read_text()) for path in a.candidate_pass]
+        report = render(json.loads(a.input.read_text()), scope, accepted,
+                        final_head=a.final_head, candidate_passes=passes)
         if a.output: a.output.write_text(report)
         else: print(report,end='')
     except (ValueError,KeyError,TypeError,AttributeError,OSError) as e: p.exit(2,f'Invalid review input: {e}\n')

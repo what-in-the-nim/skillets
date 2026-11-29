@@ -4,6 +4,8 @@
 |---|---|
 | PR | {{number/title}} |
 | Base / reviewed head | `{{base_sha}}` / `{{head_sha}}` |
+| Scope | Full PR or branch / Fix delta and listed checks |
+| Report | Draft / Finalized |
 | Phase | Discovery / Remediation verification |
 | Risk | LOW / MEDIUM / HIGH / CRITICAL |
 | Verdict | CHANGES_REQUIRED / NO_BLOCKING_FINDINGS / INCOMPLETE |
@@ -23,6 +25,8 @@
 ## Actionable findings
 
 Include every accepted finding, ordered by severity. Reconcile IDs with the adjudicated inventory. State when adjudication accepts zero findings.
+
+{{Candidates reconciled, accepted, duplicates, rejected.}}
 
 ### [{{severity}}] {{stable_id}} — {{title}}
 
@@ -52,6 +56,8 @@ Changed files: {{reviewed}} / {{total}} reviewed, {{excluded}} excluded, {{unrev
 </details>
 
 Applicable obligations examined: {{PASS + FAIL}} / {{PASS + FAIL + UNVERIFIED}}. NA excluded. This is obligation coverage, not proof of correctness.
+
+For lifecycle changes, summarize each invariant's state and transition coverage with obligation IDs.
 
 <details>
 <summary>Evidence ledger</summary>
@@ -100,6 +106,8 @@ Invalidated obligations: {{IDs and reason, or none}}.
 {{Optional; separate from actionable PR defects.}}
 
 ## Merge recommendation
+
+Use `Fix verdict` for fix-only verification and add ` fix-only` to the comment marker before `-->`.
 
 **{{CHANGES_REQUIRED / NO_BLOCKING_FINDINGS / INCOMPLETE}}**
 

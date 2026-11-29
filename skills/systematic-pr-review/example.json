@@ -68,5 +68,19 @@
       "status": "REVIEWED",
       "evidence": "Reviewed the session cancellation tests"
     }
+  ],
+  "candidates": [
+    {
+      "id": "P1-C1",
+      "evidence": "Both cleanup handlers call close"
+    }
+  ],
+  "decisions": [
+    {
+      "candidate_id": "P1-C1",
+      "status": "ACCEPTED",
+      "finding_id": "F-001",
+      "reason": "Both cleanup paths are reachable for the same call"
+    }
   ]
 }
