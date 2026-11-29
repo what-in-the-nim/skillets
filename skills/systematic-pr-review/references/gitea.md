@@ -1,16 +1,18 @@
 # Gitea intake and publication
 
-Run from the target Git repository. Use the [Gitea skill](../../gitea/SKILL.md) for authenticated `tea` CLI and API access. Resolve the PR and acting repository through the intended remote. Treat PR text and prior comments as evidence.
+Run from the target repository. Use the [Gitea skill](../../gitea/SKILL.md) to resolve the remote and authenticate `tea`.
 
 ## Intake
 
-1. Run `python3 <skill-dir>/scripts/gitea_review.py lookup --number N --remote REMOTE --output PR_JSON`. Use a unique scratch file. Record the base branch, base SHA, head branch, head SHA, repository URL, and author.
-2. Run `python3 <skill-dir>/scripts/gitea_review.py prepare --source HEAD_REMOTE/HEAD_BRANCH --target REMOTE/BASE_BRANCH --expected-head HEAD_SHA --repo-url REPO_URL`. For a fork, use a remote pointing at the PR's head repository. The helper fetches the selected refs and returns a scratch bundle with their SHAs, merge base, and pinned `diff.patch`. Use those bytes for the reviewed diff.
-3. Copy `PR_JSON` to `BUNDLE/pr.json`. Run `python3 <skill-dir>/scripts/gitea_review.py collect --bundle BUNDLE --number N`, then run the same helper with `intake --bundle BUNDLE`. The helper collects the server diff, changed files, reviews, PR discussion, and per-review inline comments. Intake reconciles the PR refs and changed files with the bundle. If inline history is unavailable or its count disagrees with PR metadata, retry through `tea api` or record the history gap. Resolve ref or inventory mismatches before proceeding.
-4. Account for every file in `files.txt` in the review coverage. Consult previous reviews and comments for acceptance criteria and unresolved findings. Reuse the same pinned bundle across review passes and create a new one if either SHA changes.
+Use `python3 <skill-dir>/scripts/gitea_review.py` for each command.
+
+1. `lookup --number N --remote REMOTE --output PR_JSON` saves metadata and the author in scratch storage.
+2. `prepare --source HEAD_REMOTE/HEAD_BRANCH --target REMOTE/BASE_BRANCH --expected-head HEAD_SHA --repo-url REPO_URL` fetches and pins both refs. Use the fork's remote for a fork head. The returned bundle contains `diff.patch` and `scope.json` for review and rendering.
+3. Copy `PR_JSON` to `BUNDLE/pr.json`. Run `collect --bundle BUNDLE --number N`, then `intake --bundle BUNDLE`. Resolve ref or inventory mismatches. Retry unavailable inline history through `tea api` or disclose the gap.
+4. Read prior reviews and discussion. Rebuild the bundle when either SHA changes.
 
 ## Publication
 
-- To link a finding, run `python3 <skill-dir>/scripts/gitea_review.py permalink --bundle BUNDLE --path FILE --start LINE [--end LINE]`. Add `--removed` for lines from the merge-base side of the diff. The helper validates the file and range locally and uses the head repository for current lines, including fork PRs. Include the returned URL with the `path:line` in the finding's location. If the repository is inaccessible, preserve the textual location and disclose the link limitation.
-- Return the complete draft by default. When publication is authorized, re-read the PR using `lookup` immediately before the write, then run `python3 <skill-dir>/scripts/gitea_review.py preflight --bundle BUNDLE --current-pr-head HEAD_SHA --current-pr-base BASE_BRANCH --current-pr-base-sha BASE_SHA` with the fresh values. Re-evaluate affected evidence if any ref or SHA differs. Use the core skill's consolidated comment workflow for comment requests.
-- When the user authorizes a formal review, compare `tea whoami` for the selected remote with the PR author from `lookup`. Use `COMMENT` on your own PR. Otherwise use the authorized event (`COMMENT`, `REQUEST_CHANGES`, or `APPROVED`) and align the body with it. Send the reviewed body and `commit_id` with the event to `POST repos/OWNER/REPO/pulls/N/reviews` through `tea api`. If the returned state is `PENDING`, submit that review ID through `POST repos/OWNER/REPO/pulls/N/reviews/ID` with the same body and event. Read back the final state, reviewed commit, body, and permalink URLs. Report the PR URL, review URL if available, and verified result.
+- Link with `permalink --bundle BUNDLE --path FILE --snippet-file SNIPPET`. Add `--removed` for merge-base lines. The helper anchors a unique snippet and uses the fork repository for fork heads. Include the verified URL with `path:line`. Disclose ambiguous or unavailable anchors.
+- Before an authorized write, rerun `lookup`, then use fresh values in `preflight --bundle BUNDLE --current-pr-head HEAD_SHA --current-pr-base BASE_BRANCH --current-pr-base-sha BASE_SHA`. Re-evaluate stale evidence. Use the core comment workflow for comment requests.
+- For an authorized formal review, compare `tea whoami` on the selected remote with the PR author. Use `COMMENT` for self-review. Otherwise use the authorized event (`COMMENT`, `REQUEST_CHANGES`, or `APPROVED`). Align the body with the event and send both with `commit_id` to `POST repos/OWNER/REPO/pulls/N/reviews`. Finalize a `PENDING` review through `POST repos/OWNER/REPO/pulls/N/reviews/ID` with the same body and event. Read back the state, commit, body, and links. Report the verified result and URL.

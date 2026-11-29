@@ -14,7 +14,8 @@ from types import SimpleNamespace
 from unittest import mock
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "gitea_review.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "skills" / "systematic-pr-review" / "scripts" / "gitea_review.py"
+sys.path.insert(0, str(SCRIPT.parent))
 SPEC = importlib.util.spec_from_file_location("review_pr", SCRIPT)
 review_pr = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(review_pr)
@@ -124,7 +125,7 @@ class ReviewPrTest(unittest.TestCase):
             run("git", "commit", "-m", "base", cwd=work)
             merge_base, _ = run("git", "rev-parse", "HEAD", cwd=work)
             run("git", "checkout", "-b", "feature", cwd=work)
-            (work / "app.py").write_text("second\nthird")
+            (work / "app.py").write_text("second\nthird\nsecond")
             run("git", "commit", "-am", "change", cwd=work)
             head, _ = run("git", "rev-parse", "HEAD", cwd=work)
             run("git", "push", "-u", "origin", "feature", cwd=work)
@@ -144,6 +145,9 @@ class ReviewPrTest(unittest.TestCase):
             self.assertEqual(len(bundle_text.splitlines()), 1)
             self.assertIn("app.py", (bundle / "files.txt").read_text())
             self.assertIn("+second", (bundle / "diff.patch").read_text())
+            scope = json.loads((bundle / "scope.json").read_text())
+            self.assertEqual((scope["base_sha"], scope["head_sha"]), (base, head))
+            self.assertEqual(scope["files"], [{"status": "M", "paths": ["app.py"]}])
             for name, value in {
                 "pr.json": {
                     "title": "Change",
@@ -200,13 +204,20 @@ class ReviewPrTest(unittest.TestCase):
             self.addCleanup(shutil.rmtree, other_bundle, True)
             self.assertIn('"target": "upstream/dev"', (other_bundle / "manifest.json").read_text())
 
-            link_args = (sys.executable, str(SCRIPT), "permalink", "--bundle", str(bundle), "--path", "app.py")
-            current_link, _ = run(*link_args, "--start", "2", cwd=work)
+            snippet = root / "snippet.txt"
+            link_args = (sys.executable, str(SCRIPT), "permalink", "--bundle", str(bundle), "--path", "app.py",
+                         "--snippet-file", str(snippet))
+            snippet.write_text("third\n")
+            current_link, _ = run(*link_args, cwd=work)
             self.assertEqual(current_link, f"https://git.example/fork/r/src/commit/{head}/app.py#L2-L2")
-            removed_link, _ = run(*link_args, "--removed", "--start", "1", cwd=work)
+            snippet.write_text("first\n")
+            _, error = run(*link_args, cwd=work, ok=False)
+            self.assertIn("Snippet is absent", error)
+            removed_link, _ = run(*link_args, "--removed", cwd=work)
             self.assertEqual(removed_link, f"https://git.example/o/r/src/commit/{merge_base}/app.py#L1-L1")
-            _, error = run(*link_args, "--start", "2", "--end", "3", cwd=work, ok=False)
-            self.assertIn("code range is absent", error)
+            snippet.write_text("second\n")
+            _, error = run(*link_args, cwd=work, ok=False)
+            self.assertIn("Snippet is ambiguous", error)
             ready, _ = run(sys.executable, str(SCRIPT), "preflight", "--bundle", str(bundle),
                            "--current-pr-head", head, "--current-pr-base", "dev", "--current-pr-base-sha", base, cwd=work)
             self.assertEqual(ready, "ready")

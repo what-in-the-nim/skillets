@@ -3,7 +3,7 @@
 | Metadata | Value |
 | --- | --- |
 | PR | 142 |
-| Base / head | abcdef0 / abcdef1 |
+| Base / head | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa / bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb |
 | Phase | discovery |
 | Risk | MEDIUM |
 | Rounds | 2/2 |
@@ -38,6 +38,18 @@ Example review of session cleanup.
 - **Verification:** Concurrent cancellation test
 
 ## Review coverage
+
+2/2 changed files reviewed. 0 excluded, 0 unreviewed.
+
+<details>
+<summary>Changed-file coverage</summary>
+
+| Path | Status | Evidence or reason |
+| --- | --- | --- |
+| session.py | REVIEWED | Traced both cleanup callers |
+| tests/test_session.py | REVIEWED | Reviewed the session cancellation tests |
+
+</details>
 
 1/1 applicable obligations examined. This is not proof of correctness.
 

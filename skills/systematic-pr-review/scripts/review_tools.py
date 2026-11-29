@@ -5,7 +5,7 @@ from pathlib import Path
 
 def load(p): return json.loads(Path(p).read_text())
 def git(repo,*args): return subprocess.check_output(['git','-C',repo,*args],stderr=subprocess.PIPE).decode('utf-8','surrogateescape')
-def sha(repo,ref): return git(repo,'rev-parse','--verify',ref+'^{commit}').strip()
+def sha(repo,ref): return git(repo,'rev-parse','--verify','--end-of-options',ref+'^{commit}').strip()
 def collect(repo,base,head):
     b,h=sha(repo,base),sha(repo,head); m=git(repo,'merge-base',b,h).strip()
     raw=git(repo,'diff','--name-status','-z','-M',m,h).split('\0'); files=[]; i=0
@@ -14,6 +14,26 @@ def collect(repo,base,head):
         if status.startswith(('R','C')): paths.append(raw[i]); i+=1
         files.append({'status':status,'paths':paths})
     return {'base_sha':b,'head_sha':h,'merge_base':m,'files':files,'stat':git(repo,'diff','--stat',m,h),'patch':git(repo,'diff','--no-ext-diff','--no-textconv',m,h)}
+
+
+def anchor(repo, ref, path, snippet):
+    commit = sha(repo, ref)
+    content = git(repo, 'cat-file', 'blob', f'{commit}:{path}').encode('utf-8', 'surrogateescape')
+    if not snippet.strip() or b'\0' in snippet or b'\0' in content:
+        raise ValueError('Snippet and source must contain text')
+    lines = content.splitlines()
+    target = snippet.splitlines()
+    start = None
+    for offset in range(len(lines) - len(target) + 1):
+        if lines[offset:offset + len(target)] == target:
+            if start is not None:
+                raise ValueError('Snippet is ambiguous in the pinned file')
+            start = offset + 1
+    if start is None:
+        raise ValueError('Snippet is absent from the pinned file')
+    return {'commit': commit, 'start': start, 'end': start + len(target) - 1}
+
+
 PROFILES={'LOW':(1,1,0,'medium'),'MEDIUM':(2,2,1,'medium'),'HIGH':(3,3,1,'high'),'CRITICAL':(3,4,2,'high')}
 def plan(risk,provider):
     n,r,c,e=PROFILES[risk]; budget,standard,premium={'openai':('Luna','Sol','Astra'),'claude':('Haiku','Sonnet','Opus')}[provider]
@@ -48,7 +68,9 @@ def usage(rows):
 def publish(a):
     if not a.confirm: raise ValueError('Explicit --confirm required after user authorization')
     d=load(a.review); from render_report import render
-    body=render(d); token=os.environ['PR_REVIEW_TOKEN']; root=a.url.rstrip('/')
+    scope = load(a.scope) if a.scope else None
+    accepted = load(a.accepted_findings) if a.accepted_findings else None
+    body=render(d, scope, accepted); token=os.environ['PR_REVIEW_TOKEN']; root=a.url.rstrip('/')
     if urllib.parse.urlsplit(root).scheme!='https': raise ValueError('HTTPS required')
     if not str(d['pr']).isdigit(): raise ValueError('Numeric PR required')
     repo='/repos/'+ '/'.join(urllib.parse.quote(x,safe='') for x in (a.owner,a.repo)); pr=str(d['pr']); api=root+('/api/v1' if a.provider=='gitea' else '')
@@ -78,14 +100,22 @@ def publish(a):
 def main():
     p=argparse.ArgumentParser(); s=p.add_subparsers(dest='cmd',required=True)
     q=s.add_parser('collect'); q.add_argument('base'); q.add_argument('head'); q.add_argument('--repo',default='.')
+    resolve = s.add_parser('anchor')
+    resolve.add_argument('commit')
+    resolve.add_argument('path')
+    resolve.add_argument('snippet_file', type=Path)
+    resolve.add_argument('--repo', default='.')
     q=s.add_parser('plan'); q.add_argument('risk',choices=PROFILES); q.add_argument('provider',choices=['openai','claude'])
     q=s.add_parser('merge'); q.add_argument('previous'); q.add_argument('batches',nargs='+')
     q=s.add_parser('compare'); q.add_argument('old'); q.add_argument('new')
     q=s.add_parser('usage'); q.add_argument('records')
     q=s.add_parser('publish'); q.add_argument('review'); q.add_argument('--provider',required=True,choices=['gitea','github']); q.add_argument('--url',required=True); q.add_argument('--owner',required=True); q.add_argument('--repo',required=True); q.add_argument('--confirm',action='store_true')
+    q.add_argument('--scope', help='Pinned Git inventory from collect')
+    q.add_argument('--accepted-findings', help='Validated finding inventory from adjudication')
     a=p.parse_args()
     try:
         if a.cmd=='collect': out=collect(a.repo,a.base,a.head)
+        elif a.cmd == 'anchor': out = anchor(a.repo, a.commit, a.path, a.snippet_file.read_bytes())
         elif a.cmd=='plan': out=plan(a.risk,a.provider)
         elif a.cmd=='merge': out=merge(load(a.previous),[load(x) for x in a.batches])
         elif a.cmd=='compare': out=compare(load(a.old),load(a.new))

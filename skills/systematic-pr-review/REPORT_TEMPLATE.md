@@ -22,7 +22,7 @@
 
 ## Actionable findings
 
-Repeat for each validated finding, ordered by severity. If none, explicitly state that no actionable findings were identified within the reviewed scope.
+Include every accepted finding, ordered by severity. Reconcile IDs with the adjudicated inventory. State when adjudication accepts zero findings.
 
 ### [{{severity}}] {{stable_id}} — {{title}}
 
@@ -39,6 +39,17 @@ Repeat for each validated finding, ordered by severity. If none, explicitly stat
 - **Verification:** {{test or check needed; actual result if run}}
 
 ## Review coverage
+
+Changed files: {{reviewed}} / {{total}} reviewed, {{excluded}} excluded, {{unreviewed}} unreviewed. Reconcile against the pinned Git inventory. Missing coverage or inventory prevents a clean verdict.
+
+<details>
+<summary>Changed-file coverage</summary>
+
+| Path | Status | Evidence or reason |
+|---|---|---|
+| {{path}} | REVIEWED / EXCLUDED / UNREVIEWED | {{evidence or reason}} |
+
+</details>
 
 Applicable obligations examined: {{PASS + FAIL}} / {{PASS + FAIL + UNVERIFIED}}. NA excluded. This is obligation coverage, not proof of correctness.
 

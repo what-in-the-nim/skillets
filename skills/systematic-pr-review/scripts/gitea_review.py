@@ -10,6 +10,8 @@ import sys
 import tempfile
 from urllib.parse import quote, urlsplit
 
+from review_tools import anchor, collect as collect_scope
+
 
 def git(*args):
     """Run Git without copying successful output to the model context."""
@@ -78,7 +80,7 @@ def load_bundle(directory):
 
 
 def prepare(args):
-    """Store the exact comparison, changed-file list, and doc paths."""
+    """Store the pinned comparison and changed-file inventory."""
     root = Path(git("rev-parse", "--show-toplevel").decode().strip())
     os.chdir(root)
     if args.expected_head and not args.repo_url:
@@ -93,12 +95,13 @@ def prepare(args):
     source_sha, target_sha = ref_sha(args.source), ref_sha(args.target)
     if args.expected_head and source_sha != args.expected_head:
         raise ValueError("source ref differs from the Gitea PR head")
-    merge_base = git("merge-base", target_sha, source_sha).decode().strip()
-    comparison = (merge_base, source_sha)
-    changed = [os.fsdecode(p) for p in git("diff", "--name-only", "-z", *comparison).split(b"\0") if p]
+    scope = collect_scope(str(root), target_sha, source_sha)
+    merge_base = scope["merge_base"]
+    changed = [file["paths"][-1] for file in scope["files"]]
     bundle = Path(tempfile.mkdtemp(prefix="review-pr-"))
-    (bundle / "diff.patch").write_bytes(git("diff", "--no-ext-diff", "--no-textconv", *comparison))
-    (bundle / "files.txt").write_bytes(git("diff", "--name-status", *comparison))
+    (bundle / "diff.patch").write_bytes(scope.pop("patch").encode("utf-8", "surrogateescape"))
+    (bundle / "scope.json").write_text(json.dumps(scope, indent=2) + "\n")
+    (bundle / "files.txt").write_bytes(git("diff", "--name-status", "-M", merge_base, source_sha))
     manifest = {
         "root": str(root), "source": args.source, "target": args.target,
         "source_sha": source_sha, "target_sha": target_sha, "merge_base": merge_base,
@@ -225,16 +228,9 @@ def permalink(args):
         commit = manifest["source_sha"]
     if not repo_url or urlsplit(repo_url).scheme not in ("http", "https") or not urlsplit(repo_url).netloc:
         raise ValueError("Gitea has no web URL for the repository containing this commit")
-    start, end = args.start, args.end if args.end is not None else args.start
-    if start < 1 or end < start:
-        raise ValueError("invalid code range")
-    content = git("cat-file", "blob", f"{commit}:{args.path}")
-    line_count = content.count(b"\n")
-    if content and not content.endswith(b"\n"):
-        line_count += 1
-    if b"\0" in content or end > line_count:
-        raise ValueError("code range is absent or binary")
-    print(f"{repo_url.rstrip('/')}/src/commit/{commit}/{quote(args.path, safe='/')}#L{start}-L{end}")
+    location = anchor(manifest["root"], commit, args.path, args.snippet_file.read_bytes())
+    print(f"{repo_url.rstrip('/')}/src/commit/{commit}/{quote(args.path, safe='/')}"
+          f"#L{location['start']}-L{location['end']}")
 
 
 def preflight(args):
@@ -285,8 +281,7 @@ def main():
     link = commands.add_parser("permalink")
     link.add_argument("--bundle", required=True)
     link.add_argument("--path", required=True)
-    link.add_argument("--start", type=int, required=True)
-    link.add_argument("--end", type=int)
+    link.add_argument("--snippet-file", type=Path, required=True)
     link.add_argument("--removed", action="store_true")
     link.set_defaults(action=permalink)
     check = commands.add_parser("preflight")
@@ -298,7 +293,7 @@ def main():
     args = parser.parse_args()
     try:
         args.action(args)
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

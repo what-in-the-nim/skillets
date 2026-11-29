@@ -1,57 +1,46 @@
-# Installation
+# Systematic PR review
 
-Copy the systematic-pr-review directory (containing SKILL.md) into the appropriate skills directory:
+Install this directory as `~/.agents/skills/systematic-pr-review/` for Codex or `~/.claude/skills/systematic-pr-review/` for Claude Code. Use the matching project directory for a local install. Invoke `$systematic-pr-review` in Codex or `/systematic-pr-review` in Claude Code with a PR number, branch comparison, or previous report and fixes.
 
-- Claude Code personal: ~/.claude/skills/systematic-pr-review/
-- Claude Code project: .claude/skills/systematic-pr-review/
-- OpenAI Codex personal: ~/.agents/skills/systematic-pr-review/
-- OpenAI Codex project: .agents/skills/systematic-pr-review/
+## Commands
 
-Restart or reload the client if necessary. This skill is explicitly invoked. Use `/systematic-pr-review` in Claude Code or `$systematic-pr-review` in Codex when supported. For a Gitea PR, see [Gitea intake and publication](references/gitea.md).
-
-Example: Review this PR using systematic-pr-review. Do not fix anything until discovery is complete.
-
-For verification: Verify the fixes using systematic-pr-review and the previous review report.
-
-The skill is provider-neutral Markdown, not executable orchestration. It does not enforce token budgets, spawn agents, or change model settings by itself. Set the main session model to Sonnet or the standard GPT coding model at medium effort; use high for risky changes. Subagent model routing depends on client capabilities. In ordinary ChatGPT or Claude chat, attach SKILL.md as instructions; repository access and subagents depend on the environment.
-
-## Named model profiles
-
-SKILL.md contains explicit OpenAI Luna / Sol / Astra and Claude Haiku / Sonnet / Opus routing profiles, per-role effort, and fallback rules. These are logical aliases, not verified runtime model IDs. The host must support model and effort selection to enforce them.
-
-## PR report template
-
-`REPORT_TEMPLATE.md` defines the consolidated Markdown comment for discovery and remediation verification. The skill uses it automatically. Ask “Review this PR and post the consolidated report as a PR comment” to authorize posting when the host supports it. Otherwise the agent returns ready-to-post Markdown. The report tracks findings, coverage, checks, actual model/effort, convergence, and merge recommendation.
-
-## Deterministic report renderer
-
-Requires Python 3; no third-party packages. Copy `example.json` to `review.json`, populate it with actual evidence, then run from the skill directory:
+Run from the skill directory or use absolute script paths. Python 3 and Git suffice. For Gitea, use the [provider reference](references/gitea.md) to produce the same `scope.json`.
 
 ```sh
-python3 scripts/render_report.py review.json -o review.md
+python3 scripts/review_tools.py collect BASE_SHA HEAD_SHA --repo /path/to/repo > scope.json
+python3 scripts/review_tools.py plan HIGH openai
+python3 scripts/review_tools.py anchor HEAD_SHA src/session.py snippet.txt --repo /path/to/repo
+python3 scripts/review_tools.py merge prior-findings.json pass-a.json pass-b.json
+python3 scripts/review_tools.py compare previous-review.json review.json
+python3 scripts/review_tools.py usage usage-records.json
+python3 scripts/render_report.py review.json --scope scope.json --accepted-findings accepted.json -o review.md
 ```
 
-Omit `-o` to write Markdown to stdout. Invalid input exits with status 2. `example-report.md` is illustrative output. For verification add `previous_head`, `tracking` (id, previous, current, evidence), and `invalidated_obligations` (summary string). The script does not post to a PR or verify evidence; the agent retains those responsibilities.
+- `plan` requests Luna/Sol/Astra for OpenAI or Haiku/Sonnet/Opus for Claude. Use a supported mini for budget work, a supported GPT-6.2 or Sonnet for standard/deep work, and Pro/Opus for authorized escalation. Use medium effort for audit, high for disputed findings. Record the actual model and effort.
+- `anchor` matches a unique exact snippet, preserving indentation. Use the merge-base SHA for removed lines. For missing or ambiguous matches, obtain a more precise snippet or disclose an unverified location.
+- `merge` takes arrays of findings with validated root-cause `fingerprint` values. Use `[]` for the first review. Adjudicate conflicts before rendering.
+- `compare` checks stable IDs and statuses. Re-scope when the base changes and validate every claimed fix against the new head.
+- `usage` summarizes observed `input_tokens`, `output_tokens`, `cached_input_tokens`, and `cost_usd`. Omit unknown values.
 
-## Review utilities (v5)
+## Path-specific rules
 
-All commands use Python standard library and Git (for collect). Run from the skill directory. Redirect JSON output to files in an authorized review workspace.
+Record applicable repository rules and their path scopes in `rules.json`. Prefer trusted repository guidance. If the repo uses OCR rules and OCR is available, resolve them without an LLM call using `ocr delegate rule --repo REPO --from BASE_SHA --to HEAD_SHA --format json PATH...`. Use its rule text for relevant paths and keep the Git inventory as the coverage denominator. Record resolved rule contents for checkpoint comparison.
+
+## Checkpoints
+
+For long runs, keep `scope.json`, the pinned diff, `rules.json`, intent, and pass assignments in an authorized scratch directory. Save each completed pass's findings, obligation evidence, and file coverage to its own JSON file. Resume only when repository, phase, base/head, resolved rules, intent, and assignments match. Recompute scope and rules and compare the recorded inputs. Rerun missing or unreadable passes. Use fix verification when revisions change.
+
+## Report and publish
+
+Reproduce [example-report.md](example-report.md) with `example.json --scope example-scope.json --accepted-findings example.json`. For live reviews, pass the Git inventory to `--scope` and the adjudicated findings to `--accepted-findings`. The latter accepts an array or an object with `findings`. Include carried findings during re-review. The renderer checks IDs, severity, status, and blocking flags. Use `[]` after adjudicating zero findings.
+
+Provide `file_coverage` entries with `path`, `status`, and `evidence`. Use the destination path for renames and the original path for deletions. Omitted files become `UNREVIEWED`. For verification, add `previous_head`, `tracking` (`id`, `previous`, `current`, `evidence`), and `invalidated_obligations`. Without Python, reconcile both inventories manually and use [the report template](REPORT_TEMPLATE.md).
+
+Prefer host-native posting. The optional publisher requires explicit authorization and a dedicated bot credential in `PR_REVIEW_TOKEN`.
 
 ```sh
-python3 scripts/review_tools.py collect origin/main HEAD --repo /path/to/repo > scope.json
-python3 scripts/review_tools.py plan HIGH claude > plan.json
-python3 scripts/review_tools.py merge prior-findings.json reviewer-a.json reviewer-b.json > merged.json
-python3 scripts/review_tools.py compare previous-review.json review.json > comparison.json
-python3 scripts/review_tools.py usage usage-records.json > usage-summary.json
-python3 scripts/render_report.py review.json -o review.md
+python3 scripts/review_tools.py publish review.json --scope scope.json --accepted-findings accepted.json --provider gitea \
+  --url https://gitea.example.com --owner team --repo project --confirm
 ```
 
-Merge inputs are arrays of finding objects with validated `fingerprint` strings. Start with `[]` for prior findings. New findings receive stable IDs; collisions and ambiguous matches require adjudication. Usage input is an array of run objects with optional `input_tokens`, `output_tokens`, `cached_input_tokens`, `cost_usd` fields. Missing values are not estimated. Compare inputs are full review JSON objects. Neither comparison nor merge establishes semantic correctness.
-
-Optional publishing, only with explicit authorization and a dedicated bot credential already set in `PR_REVIEW_TOKEN`:
-
-```sh
-python3 scripts/review_tools.py publish review.json --provider gitea --url https://gitea.example.com --owner team --repo project --confirm
-```
-
-For GitHub use `--provider github --url https://api.github.com`. The publisher requires full base and head SHAs, checks both immediately before writing, and updates only a matching comment owned by the authenticated account. Use a dedicated bot account. Refs can change between the check and the write. The publisher creates or updates a PR comment. For an authorized Gitea review event, follow the Gitea reference.
+For GitHub use `--provider github --url https://api.github.com`. The publisher checks both SHAs before writing and verifies the returned body. Refs can still change between check and write.
