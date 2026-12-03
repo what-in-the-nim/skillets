@@ -8,7 +8,7 @@
 | Report | Finalized |
 | Phase | discovery |
 | Risk | MEDIUM |
-| Rounds | 2/2 |
+| Discovery rounds | 1/2 |
 | Clean rounds | 1/1 |
 | Human review | Not required by skill |
 | Review incomplete | Yes |
@@ -28,7 +28,7 @@ Example review of session cleanup.
 
 ### [HIGH] F-001 — Duplicate cleanup
 
-- **Location:** session.py:42
+- **Location:** [session.py:42](https://gitea.example.com/team/project/src/commit/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/session.py#L42-L42)
 - **Status:** OPEN
 - **Origin:** ORIGINAL_PR
 - **Blocking:** True

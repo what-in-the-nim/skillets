@@ -1,0 +1,7 @@
+{
+  "id": "audit",
+  "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "status": "COMPLETE",
+  "evidence": "Checked cancellation and verified the remaining cleanup finding",
+  "candidates": []
+}

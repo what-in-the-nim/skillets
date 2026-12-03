@@ -76,6 +76,8 @@ For lifecycle changes, summarize each invariant's state and transition coverage 
 
 ## Review execution and cost
 
+Keep this section in the local report. Omit it from PR comments and formal reviews.
+
 <details>
 <summary>Models, effort, rounds and usage</summary>
 
@@ -107,7 +109,7 @@ Invalidated obligations: {{IDs and reason, or none}}.
 
 ## Merge recommendation
 
-Use `Fix verdict` for fix-only verification and add ` fix-only` to the comment marker before `-->`.
+Use `Fix verdict` for fix-only verification. Reuse the PR's comment marker across review scopes.
 
 **{{CHANGES_REQUIRED / NO_BLOCKING_FINDINGS / INCOMPLETE}}**
 

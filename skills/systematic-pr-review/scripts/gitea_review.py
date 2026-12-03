@@ -21,23 +21,34 @@ def git(*args):
     return result.stdout
 
 
-def lookup(args):
-    """Fetch one PR through the repository's remote and save its checked response."""
-    remote_url = git("remote", "get-url", args.remote).decode().strip()
+def repository_path(remote):
+    remote_url = git("remote", "get-url", remote).decode().strip()
     if "://" in remote_url:
         repo_path = urlsplit(remote_url).path.lstrip("/")
     else:
         repo_path = remote_url.partition(":")[2]
     repo_path = repo_path.removesuffix(".git")
     if len(repo_path.split("/")) != 2 or not all(repo_path.split("/")):
-        raise ValueError(f"cannot derive owner/repo from {args.remote} remote")
-    result = subprocess.run(
-        ["tea", "api", "--remote", args.remote, f"repos/{repo_path}/pulls/{args.number}"],
-        capture_output=True, check=False,
-    )
+        raise ValueError(f"cannot derive owner/repo from {remote} remote")
+    return repo_path
+
+
+def tea_api(remote, endpoint, method="GET", payload=None):
+    command = ["tea", "api", "--remote", remote]
+    if method != "GET":
+        command.extend(["--method", method, "--data", "@-"])
+    body = json.dumps(payload).encode() if payload is not None else None
+    result = subprocess.run([*command, endpoint.lstrip("/")], input=body, capture_output=True, check=False)
     if result.returncode:
-        raise ValueError(result.stderr.decode(errors="replace").strip() or "tea api failed")
-    pr = json.loads(result.stdout)
+        raise ValueError(result.stderr.decode(errors="replace").strip() or f"tea api failed for {endpoint}")
+    return result.stdout
+
+
+def lookup(args):
+    """Fetch one PR through the repository's remote and save its checked response."""
+    repo_path = repository_path(args.remote)
+    raw = tea_api(args.remote, f"repos/{repo_path}/pulls/{args.number}")
+    pr = json.loads(raw)
     if not isinstance(pr, dict) or pr.get("message") or not all(key in pr for key in ("title", "head", "base")):
         raise ValueError(f"Gitea PR lookup failed: {pr.get('message', 'invalid response') if isinstance(pr, dict) else 'invalid response'}")
     try:
@@ -52,7 +63,7 @@ def lookup(args):
         raise ValueError("Gitea PR response is missing required fields") from None
     if base_repo != repo_path:
         raise ValueError("Gitea PR base repository differs from the selected remote")
-    Path(args.output).write_bytes(result.stdout)
+    Path(args.output).write_bytes(raw)
     print(json.dumps(summary))
 
 
@@ -124,19 +135,12 @@ def collect(args):
     remote = manifest["target"].split("/", 1)[0]
     base = f"repos/{repo_path}/pulls/{args.number}"
 
-    def api(endpoint):
-        """Read one authenticated Gitea API response."""
-        result = subprocess.run(["tea", "api", "--remote", remote, endpoint], capture_output=True, check=False)
-        if result.returncode:
-            raise ValueError(result.stderr.decode(errors="replace").strip() or f"Gitea request failed: {endpoint}")
-        return result.stdout
-
     def pages(endpoint):
         """Read every page of a Gitea list endpoint."""
         items = []
         for page in range(1, 101):
             separator = "&" if "?" in endpoint else "?"
-            result = json.loads(api(f"{endpoint}{separator}limit=50&page={page}"))
+            result = json.loads(tea_api(remote, f"{endpoint}{separator}limit=50&page={page}"))
             if not isinstance(result, list):
                 raise ValueError(f"Gitea list request failed: {endpoint}")
             items.extend(result)
@@ -147,7 +151,7 @@ def collect(args):
     files = pages(f"{base}/files")
     reviews = pages(f"{base}/reviews")
     discussion = pages(f"repos/{repo_path}/issues/{args.number}/comments")
-    diff = api(f"{base}.diff")
+    diff = tea_api(remote, f"{base}.diff")
     if not diff or diff.lstrip().startswith(b'{"message"'):
         raise ValueError("Gitea PR diff is empty or unavailable")
     inline = []

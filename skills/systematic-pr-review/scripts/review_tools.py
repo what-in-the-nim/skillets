@@ -73,43 +73,146 @@ def usage(rows):
         if any(type(v) not in (int,float) or v<0 for v in known): raise ValueError('Invalid usage value')
         totals[k]={'known_total':sum(known),'missing_records':len(vals)-len(known)}
     return {'runs':len(rows),'totals':totals,'note':'Reported telemetry only; cached input may be a subset of input. Do not add them.'}
-def publish(a):
-    if not a.confirm: raise ValueError('Explicit --confirm required after user authorization')
-    from render_report import render, review_marker
-    d = load(a.review)
-    scope = load(a.scope)
-    accepted = load(a.accepted_findings)
-    passes = [load(path) for path in a.candidate_pass]
-    body = render(d, scope, accepted, final_head=d['head_sha'], candidate_passes=passes)
-    token=os.environ['PR_REVIEW_TOKEN']; root=a.url.rstrip('/')
-    if urllib.parse.urlsplit(root).scheme!='https': raise ValueError('HTTPS required')
-    if not str(d['pr']).isdigit(): raise ValueError('Numeric PR required')
-    repo='/repos/'+ '/'.join(urllib.parse.quote(x,safe='') for x in (a.owner,a.repo)); pr=str(d['pr']); api=root+('/api/v1' if a.provider=='gitea' else '')
+def review_api(args):
+    if args.remote:
+        if args.provider != 'gitea' or any((args.url, args.owner, args.repo)):
+            raise ValueError('Use --remote for Gitea or supply --url, --owner, and --repo')
+        from gitea_review import repository_path, tea_api
+
+        def request(endpoint, method='GET', data=None):
+            result = json.loads(tea_api(args.remote, endpoint, method, data))
+            if isinstance(result, dict) and result.get('message'):
+                raise ValueError(result['message'])
+            return result
+
+        return repository_path(args.remote), request
+
+    if not all((args.url, args.owner, args.repo)) or urllib.parse.urlsplit(args.url).scheme != 'https':
+        raise ValueError('Token publishing requires an HTTPS --url, --owner, and --repo')
+    token = os.environ['PR_REVIEW_TOKEN']
+    api = args.url.rstrip('/') + ('/api/v1' if args.provider == 'gitea' else '')
+
     class NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self,*args,**kwargs): return None
-    opener=urllib.request.build_opener(NoRedirect())
-    def req(path,method='GET',data=None):
-        r=urllib.request.Request(api+path,data=None if data is None else json.dumps(data).encode(),headers={'Authorization':('token ' if a.provider=='gitea' else 'Bearer ')+token,'Content-Type':'application/json','Accept':'application/json','User-Agent':'systematic-pr-review'},method=method)
-        with opener.open(r,timeout=30) as f: return json.load(f)
-    me = req('/user')['id']
-    marker = review_marker(pr, scope)
-    matches = []
-    for page in range(1,101):
-        comments=req(repo+f'/issues/{pr}/comments?page={page}&'+('limit=50' if a.provider=='gitea' else 'per_page=50'))
-        if not comments: break
-        matches.extend(c for c in comments if c.get('user',{}).get('id')==me and marker in c.get('body',''))
-    else: raise ValueError('Comment pagination cap reached')
-    if len(matches)>1: raise ValueError('Multiple owned reports; manual selection required')
-    current = req(repo+'/pulls/'+pr)
-    for ref in ('base', 'head'):
-        if current[ref]['sha'] != d[f'{ref}_sha']:
-            raise ValueError(f'Stale or abbreviated {ref} SHA; refusing to publish')
-    path=repo+'/issues/comments/'+str(matches[0]['id']) if matches else repo+f'/issues/{pr}/comments'
-    result=req(path,'PATCH' if matches else 'POST',{'body':body})
-    if result.get('body') != body:
-        raise ValueError('Comment write returned a different body; inspect the posted comment')
-    return {'comment_id':result['id'],'url':result.get('html_url'),
-            'reviewed_head':current['head']['sha'],'reviewed_base':current['base']['sha']}
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    opener = urllib.request.build_opener(NoRedirect())
+    auth = ('token ' if args.provider == 'gitea' else 'Bearer ') + token
+
+    def request(endpoint, method='GET', data=None):
+        req = urllib.request.Request(
+            api + endpoint, data=None if data is None else json.dumps(data).encode(),
+            headers={'Authorization': auth, 'Content-Type': 'application/json',
+                     'Accept': 'application/json', 'User-Agent': 'systematic-pr-review'}, method=method,
+        )
+        with opener.open(req, timeout=30) as response:
+            return json.load(response)
+
+    return f'{args.owner}/{args.repo}', request
+
+
+def pages(request, endpoint, gitea):
+    size = 'limit' if gitea else 'per_page'
+    for page in range(1, 101):
+        rows = request(f'{endpoint}?{size}=50&page={page}')
+        if not isinstance(rows, list):
+            raise ValueError(f'Expected a list from {endpoint}')
+        yield from rows
+        if len(rows) < 50:
+            return
+    raise ValueError(f'Pagination cap reached for {endpoint}')
+
+
+def submit_verdict(request, endpoint, actor_id, head, event, url, gitea, check_refs):
+    github_states = {'APPROVED': 'APPROVED', 'REQUEST_CHANGES': 'CHANGES_REQUESTED', 'COMMENT': 'COMMENTED'}
+    state = event if gitea else github_states[event]
+    action = 'APPROVE' if not gitea and event == 'APPROVED' else event
+    body = url
+    owned = [item for item in pages(request, endpoint, gitea) if (item.get('user') or {}).get('id') == actor_id]
+    latest = max((item for item in owned if item['state'] != 'PENDING'), key=lambda item: item['id'], default=None)
+    pending = [item for item in owned if item['state'] == 'PENDING']
+    if latest and (latest.get('commit_id'), latest.get('body'), latest['state']) == (head, body, state):
+        review = latest
+    elif pending:
+        if len(pending) != 1 or (pending[0].get('commit_id'), pending[0].get('body')) != (head, body):
+            raise ValueError('The posting account already has a separate pending review on this PR')
+        review = pending[0]
+    else:
+        check_refs()
+        review = request(endpoint, 'POST', {'body': body, 'event': action, 'commit_id': head})
+    review_path = f"{endpoint}/{review['id']}"
+    if review['state'] == 'PENDING':
+        if next(pages(request, review_path + '/comments', gitea), None) is not None:
+            raise ValueError('The pending review contains inline comments; a permalink-only review is required')
+        check_refs()
+        request(review_path if gitea else review_path + '/events', 'POST', {'body': body, 'event': action})
+    result = request(review_path)
+    if (result['state'], result['commit_id'], result.get('body')) != (state, head, body):
+        raise ValueError(f"Formal review {review['id']} failed the state, commit, or body readback")
+    return {'review_id': result['id'], 'review_state': state, 'review_url': result.get('html_url')}
+
+
+def publish(args):
+    if not args.confirm:
+        raise ValueError('Explicit --confirm required after user authorization')
+    from render_report import build_report, review_marker
+
+    review, scope, accepted, assignments = map(load, (args.review, args.scope, args.accepted_findings, args.assignments))
+    passes = [load(path) for path in args.candidate_pass]
+    report = build_report(review, scope, accepted, final_head=review['head_sha'],
+                          candidate_passes=passes, assignments=assignments, public=True)
+    pr = str(review['pr'])
+    if not pr.isascii() or not pr.isdecimal() or int(pr) < 1:
+        raise ValueError('Positive numeric PR required')
+
+    repo_name, request = review_api(args)
+    repo = '/repos/' + '/'.join(urllib.parse.quote(part, safe='') for part in repo_name.split('/'))
+    pull = f'{repo}/pulls/{pr}'
+    comments = f'{repo}/issues/{pr}/comments'
+    gitea = args.provider == 'gitea'
+
+    def check_refs():
+        current = request(pull)
+        if (str(current['number']) != pr or current['base']['repo']['full_name'].casefold() != repo_name.casefold()
+                or current['state'].lower() != 'open'):
+            raise ValueError('Publication requires the selected, open pull request')
+        for ref in ('base', 'head'):
+            if current[ref]['sha'] != review[f'{ref}_sha']:
+                raise ValueError(f'Stale or abbreviated {ref} SHA; refusing to publish')
+        return current
+
+    actor = request('/user')['id']
+    marker = review_marker(pr)
+    legacy_marker = f'<!-- systematic-pr-review: {pr} fix-only -->'
+    reports = [item for item in pages(request, comments, gitea)
+               if (item.get('body') or '').rstrip().endswith((marker, legacy_marker))]
+    existing = min(reports, key=lambda item: item['id'], default=None)
+    if existing and (existing.get('user') or {}).get('id') != actor:
+        raise ValueError('The first report belongs to another account; publish with its original login')
+    current = check_refs()
+    if existing:
+        comment_path = f"{repo}/issues/comments/{existing['id']}"
+        if existing['body'] != report.markdown:
+            request(comment_path, 'PATCH', {'body': report.markdown})
+    else:
+        created = request(comments, 'POST', {'body': report.markdown})
+        comment_path = f"{repo}/issues/comments/{created['id']}"
+    posted = request(comment_path)
+    if (posted.get('user') or {}).get('id') != actor or posted.get('body') != report.markdown:
+        raise ValueError('Comment readback returned a different author or body')
+    url = posted.get('html_url') or f"{current['html_url']}#issuecomment-{posted['id']}"
+    result = {'comment_id': posted['id'], 'url': url, 'reviewed_head': current['head']['sha'],
+              'reviewed_base': current['base']['sha']}
+    event = 'COMMENT' if actor == current['user']['id'] else report.event
+    if event and not args.comment_only:
+        try:
+            result.update(submit_verdict(request, pull + '/reviews', actor, review['head_sha'], event, url, gitea, check_refs))
+        except (KeyError, OSError, ValueError) as exc:
+            raise ValueError(f'Comment verified at {url}; formal review failed: {exc}') from exc
+    result['summary'] = report.summary
+    return result
+
+
 def main():
     p=argparse.ArgumentParser(); s=p.add_subparsers(dest='cmd',required=True)
     q=s.add_parser('collect'); q.add_argument('base'); q.add_argument('head'); q.add_argument('--repo',default='.')
@@ -123,10 +226,17 @@ def main():
     q=s.add_parser('merge'); q.add_argument('previous'); q.add_argument('batches',nargs='+')
     q=s.add_parser('compare'); q.add_argument('old'); q.add_argument('new')
     q=s.add_parser('usage'); q.add_argument('records')
-    q=s.add_parser('publish'); q.add_argument('review'); q.add_argument('--provider',required=True,choices=['gitea','github']); q.add_argument('--url',required=True); q.add_argument('--owner',required=True); q.add_argument('--repo',required=True); q.add_argument('--confirm',action='store_true')
+    q = s.add_parser('publish')
+    q.add_argument('review')
+    q.add_argument('--provider', required=True, choices=['gitea', 'github'])
+    q.add_argument('--remote', help='Gitea remote using the existing tea login')
+    q.add_argument('--url'); q.add_argument('--owner'); q.add_argument('--repo')
+    q.add_argument('--confirm', action='store_true')
+    q.add_argument('--comment-only', action='store_true')
     q.add_argument('--scope', required=True, help='Pinned Git inventory from collect')
     q.add_argument('--accepted-findings', required=True, help='Adjudicated findings and candidate decisions')
     q.add_argument('--candidate-pass', action='append', required=True, help='One reviewer pass JSON file (repeat for all passes)')
+    q.add_argument('--assignments', required=True, help='Pinned plan listing the required pass receipts')
     a=p.parse_args()
     try:
         if a.cmd=='collect': out=collect(a.repo,a.base,a.head,a.fix_from)

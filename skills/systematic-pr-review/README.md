@@ -11,7 +11,7 @@ python3 scripts/review_tools.py collect BASE_SHA HEAD_SHA --repo /path/to/repo >
 python3 scripts/review_tools.py plan HIGH openai
 python3 scripts/review_tools.py anchor HEAD_SHA src/session.py snippet.txt --repo /path/to/repo
 python3 scripts/review_tools.py merge prior-findings.json pass-a.json pass-b.json
-python3 scripts/review_tools.py compare previous-review.json review.json
+python3 scripts/review_tools.py compare previous-accepted.json accepted.json
 python3 scripts/review_tools.py usage usage-records.json
 ```
 
@@ -36,27 +36,30 @@ Put each affected invariant in `review.json` under `lifecycle` with `invariant` 
 
 ## Finalize
 
-Resolve `FINAL_HEAD` independently from the actual checkout or fresh PR metadata. Save each pass as `{"head_sha":"…", "candidates":[{"id":"P1-C1", "evidence":"…"}]}`. Use unique candidate IDs across passes and include all passes, even those with zero findings. At least one pass must cover `FINAL_HEAD`.
+Resolve `FINAL_HEAD` from the checkout or fresh PR metadata. Before dispatch, save `assignments.json` with `base_sha`, `head_sha`, and `passes` (each `id`, `round`, `kind` as `DISCOVERY` or `AUDIT`, and optional older `head_sha`). Record follow-ups before dispatch. Each receipt has `id`, `head_sha`, `status` (`COMPLETE` or `INCOMPLETE`), `evidence`, and `candidates` (`id`, `evidence`). Use unique IDs and include empty passes. Clean rounds require a completed final-head audit and zero newly accepted findings. New findings or incomplete passes reset the count.
 
-Save `accepted.json` with `head_sha`, final `findings`, and `decisions`. Each decision has `candidate_id`, `status` (`ACCEPTED`, `DUPLICATE`, or `REJECTED`), `reason`, and `finding_id` for accepted findings and duplicates. Include earlier findings in verification tracking and adjudicate earlier candidates carried into this run.
+Save `accepted.json` with `pr`, `base_sha`, `head_sha`, `findings`, and `decisions`. Each decision has `candidate_id`, `status` (`ACCEPTED`, `DUPLICATE`, or `REJECTED`), `reason`, and `finding_id` for accepted findings and duplicates. Render all finding text from `accepted.json`. Keep report metadata and coverage in `review.json`. Carry prior findings through verification tracking.
 
 ```sh
-python3 scripts/render_report.py review.json --scope scope.json --accepted-findings accepted.json \
-  --candidate-pass pass-a.json --candidate-pass pass-b.json --final-head FINAL_HEAD -o review.md
+python3 scripts/render_report.py review.json --scope scope.json --assignments assignments.json \
+  --accepted-findings accepted.json --candidate-pass pass-a.json --candidate-pass pass-b.json \
+  --final-head FINAL_HEAD -o review.md --summary-output summary.md
 ```
 
-Provide `file_coverage` entries with `path`, `status`, and `evidence`. Use the destination for renames and original path for deletions. Verification also needs `previous_head`, `tracking` (`id`, `previous`, `current`, `evidence`), and `invalidated_obligations`. Fix-only reports use their own verdict and comment marker. Full PR verdicts use full inventory coverage. Without finalization, return a draft using [the report template](REPORT_TEMPLATE.md).
+Provide `file_coverage` entries with `path`, `status`, and `evidence`. Use the destination for renames and original path for deletions. Verification also needs `previous_head`, `tracking` (`id`, `previous`, `current`, `evidence`), and `invalidated_obligations`. Fix-only reports use a scoped verdict. Full PR verdicts use full inventory coverage. Without finalization, return a draft using [the report template](REPORT_TEMPLATE.md).
 
-For the [example report](example-report.md), use `example.json` for the report, adjudication and a single pass, `example-scope.json` for scope, and the example's full head SHA.
+Reproduce [the example](example-report.md) with `example.json` for review, assignments, adjudication, and discovery, `example-scope.json` for scope, and `example-audit.json` for audit. Use the example's full head SHA.
 
 ## Publish
 
-Prefer host-native posting. The optional publisher requires explicit authorization and a dedicated bot credential in `PR_REVIEW_TOKEN`.
+Publish each finalized PR review with the existing Gitea `tea` login unless the user requested local output:
 
 ```sh
-python3 scripts/review_tools.py publish review.json --scope scope.json --accepted-findings accepted.json \
-  --candidate-pass pass-a.json --candidate-pass pass-b.json --provider gitea \
-  --url https://gitea.example.com --owner team --repo project --confirm
+python3 scripts/review_tools.py publish review.json --scope scope.json --assignments assignments.json \
+  --accepted-findings accepted.json --candidate-pass pass-a.json --candidate-pass pass-b.json \
+  --provider gitea --remote origin --confirm
 ```
 
-For GitHub use `--provider github --url https://api.github.com`. The publisher checks both SHAs before writing and verifies the returned body. Refs can still change between check and write.
+The publisher creates a report comment once and edits the first marked comment on every re-review. Use its original posting account. It verifies both SHAs and reads back the comment and formal review. Formal reviews contain only the report permalink. It requests changes for blockers, approves complete clean full reviews eligible for approval, and submits a comment otherwise, including self-reviews. Use `--comment-only` for report-comment-only requests. PR text omits execution telemetry. Refs can change between check and write.
+
+Token publishing uses `--url HTTPS_URL --owner OWNER --repo REPO` and `PR_REVIEW_TOKEN`. Use `--provider github` with `https://api.github.com` for GitHub.

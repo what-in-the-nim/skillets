@@ -5,9 +5,7 @@
   "phase": "discovery",
   "risk": "MEDIUM",
   "summary": "Example review of session cleanup.",
-  "rounds": 2,
   "round_cap": 2,
-  "clean_rounds": 1,
   "clean_required": 1,
   "budget_exhausted": false,
   "findings": [
@@ -19,7 +17,7 @@
       "blocking": true,
       "blocking_rationale": "High severity PR defect",
       "title": "Duplicate cleanup",
-      "location": "session.py:42",
+      "location": "[session.py:42](https://gitea.example.com/team/project/src/commit/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/session.py#L42-L42)",
       "confidence": "High",
       "root_cause": "Cleanup is not idempotent",
       "failure": "Concurrent cancellation closes the resource twice",
@@ -81,6 +79,21 @@
       "status": "ACCEPTED",
       "finding_id": "F-001",
       "reason": "Both cleanup paths are reachable for the same call"
+    }
+  ],
+  "id": "discovery",
+  "status": "COMPLETE",
+  "evidence": "Traced both cleanup callers",
+  "passes": [
+    {
+      "id": "discovery",
+      "kind": "DISCOVERY",
+      "round": 1
+    },
+    {
+      "id": "audit",
+      "kind": "AUDIT",
+      "round": 2
     }
   ]
 }
