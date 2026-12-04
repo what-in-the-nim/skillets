@@ -7,13 +7,13 @@ from render_report import build_report, render
 import json
 
 
-def finalized(review, scope, adjudication, *passes, assignments=None):
+def finalized(review, scope, adjudication, *passes, assignments=None, public=False):
     if assignments is None:
         assignments = {**scope, 'passes': [{'id': receipt['id'], 'head_sha': receipt['head_sha'],
                                             'round': n, 'kind': 'DISCOVERY'}
                                            for n, receipt in enumerate(passes, start=1)]}
     return build_report(review, scope, adjudication, final_head=review['head_sha'],
-                        candidate_passes=passes, assignments=assignments)
+                        candidate_passes=passes, assignments=assignments, public=public)
 
 
 def empty_receipt(review):
@@ -151,4 +151,57 @@ class Tests(unittest.TestCase):
             self.assertIn(f"{finding['id']} — {finding['title']}", report.markdown)
             self.assertIn(f"{finding['id']} {finding['title']}", report.summary)
         self.assertNotIn('Incorrect rewritten claim', report.markdown)
+
+        public = finalized(review, scope, adjudication, {**review, 'candidates': candidates}, public=True)
+        self.assertEqual(public.event, report.event)
+        self.assertTrue(public.markdown.startswith('## Changes requested'))
+        self.assertIn('5 blocking findings', public.markdown)
+        for finding in accepted:
+            heading = f"{finding['id']} — {finding['title']}"
+            self.assertEqual(public.markdown.count(heading), 1)
+            brief, evidence = public.markdown.split(heading)[1].split('<details>', 1)
+            self.assertIn(finding['location'], brief)
+            self.assertIn(finding['blocking_rationale'], brief)
+            self.assertIn(finding['fix'], brief)
+            self.assertNotIn(finding['evidence'], brief)
+            self.assertIn(finding['evidence'], evidence.split('</details>', 1)[0])
+        self.assertNotIn('Incorrect rewritten claim', public.markdown)
+
+    def test_public_rereview_folds_history_and_nonblocking_findings(self):
+        review = json.loads((SKILL_DIR / 'example.json').read_text())
+        scope = json.loads((SKILL_DIR / 'example-scope.json').read_text())
+        finding = review['findings'][0]
+        resolved = {**finding, 'status': 'RESOLVED', 'title': 'Fixed cleanup'}
+        carried = {**finding, 'id': 'F-002', 'severity': 'LOW', 'blocking': False, 'title': 'Improve warning'}
+        blocker = {**finding, 'id': 'F-003', 'title': 'Reopened blocker', 'status': 'REOPENED'}
+        new = {**carried, 'id': 'F-004', 'title': 'Include timeout reason', 'origin': 'INTRODUCED'}
+        review.update(phase='verification', previous_head='c' * 40, clean_required=0,
+                      invalidated_obligations='Caller cleanup changed', tracking=[
+                          {'id': 'F-001', 'previous': 'OPEN', 'current': 'RESOLVED', 'evidence': 'Confirmed the cleanup fix'},
+                          {'id': 'F-002', 'previous': 'OPEN', 'current': 'OPEN', 'evidence': 'Warning still unclear'},
+                          {'id': 'F-003', 'previous': 'RESOLVED', 'current': 'REOPENED', 'evidence': 'Cleanup regressed'},
+                      ])
+        receipt = {**empty_receipt(review), 'candidates': [{'id': 'C-004', 'evidence': new['evidence']}]}
+        adjudication = {**receipt, 'findings': [resolved, carried, blocker, new],
+                        'decisions': [{'candidate_id': 'C-004', 'status': 'ACCEPTED', 'finding_id': 'F-004',
+                                       'reason': 'Verified the missing reason'}]}
+        body = finalized(review, scope, adjudication, receipt, public=True).markdown
+
+        self.assertIn('1 new · 2 carried or reopened · 1 resolved this round', body)
+        self.assertIn('F-003 — Reopened blocker', body.split('<details>', 1)[0])
+        self.assertIn('Cleanup regressed', body.split('</details>', 1)[0])
+        notes = body.split('<summary>Nonblocking findings · 2</summary>', 1)[1].split('</details>', 1)[0]
+        self.assertIn('F-002 — Improve warning', notes)
+        self.assertIn('Warning still unclear', notes)
+        self.assertIn('F-004 — Include timeout reason', notes)
+        history = body.split('<summary>Resolved findings · 1</summary>', 1)[1].split('</details>', 1)[0]
+        self.assertIn('F-001 — Fixed cleanup', history)
+        self.assertIn('Confirmed the cleanup fix', history)
+        for finding in (resolved, carried, blocker, new):
+            self.assertEqual(body.count(f"{finding['id']} — {finding['title']}"), 1)
+        self.assertIn('<summary>Verification checks</summary>', body)
+        self.assertIn('<summary>Coverage and evidence ledger</summary>', body)
+        self.assertIn('<summary>Review scope and limitations</summary>', body)
+        self.assertIn('Caller cleanup changed', body)
+        self.assertNotIn('Review execution and cost', body)
 if __name__=='__main__': unittest.main()

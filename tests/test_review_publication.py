@@ -103,6 +103,8 @@ class PublicationTests(unittest.TestCase):
         self.assertIn(self.inputs['accepted']['findings'][0]['location'], result['summary'])
         self.assertEqual([method for method, _, _ in self.writes], ['POST', 'POST', 'POST'])
         self.assertEqual(self.reviews[9]['body'], result['url'])
+        self.assertTrue(self.comments[1]['body'].startswith('## Changes requested'))
+        self.assertIn('<summary>Evidence and verification</summary>', self.comments[1]['body'])
         self.assertNotIn('## Review execution and cost', self.comments[1]['body'])
         self.assertNotIn('Models, effort and usage', self.comments[1]['body'])
         self.writes.clear()

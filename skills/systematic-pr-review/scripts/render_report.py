@@ -11,6 +11,12 @@ import re
 
 SEVERITIES = ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW')
 FULL_SHA = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
+FINDING_FIELDS = (
+    ('Location', 'location'), ('Status', 'status'), ('Origin', 'origin'), ('Blocking', 'blocking'),
+    ('Blocking rationale', 'blocking_rationale'), ('Confidence', 'confidence'), ('Root cause', 'root_cause'),
+    ('Failure scenario', 'failure'), ('Evidence', 'evidence'), ('Expected behavior', 'expected'),
+    ('Recommended fix', 'fix'), ('Verification', 'verification'),
+)
 
 
 @dataclass(frozen=True)
@@ -36,6 +42,45 @@ def has_text(value):
 
 def review_marker(pr):
     return f'<!-- systematic-pr-review: {pr} -->'
+
+
+def details(label, *body):
+    return '\n\n'.join((f'<details>\n<summary>{cell(label)}</summary>', *body, '</details>'))
+
+
+def finding_heading(finding):
+    return f"### [{finding['severity']}] {cell(finding['id'])} — {cell(finding['title'])}"
+
+
+def finding_fields(finding, exclude=()):
+    return '\n'.join(f'- **{label}:** {cell(finding[key])}' for label, key in FINDING_FIELDS if key not in exclude)
+
+
+def public_findings(findings, tracking):
+    groups = {'blockers': [], 'notes': [], 'resolved': []}
+    tracking_by_id = {}
+    for row in tracking:
+        tracking_by_id.setdefault(row['id'], []).append(row)
+
+    for finding in findings:
+        heading = finding_heading(finding)
+        history = ''.join(
+            f"\n- **Re-review ({cell(row['previous'])} → {cell(row['current'])}):** {cell(row['evidence'])}"
+            for row in tracking_by_id.get(finding['id'], ())
+        )
+        if finding['status'] == 'RESOLVED':
+            groups['resolved'].extend((heading, finding_fields(finding) + history))
+        elif finding['blocking']:
+            fields = finding_fields(finding, exclude=('location', 'blocking_rationale', 'fix'))
+            groups['blockers'].extend((
+                heading,
+                cell(finding['location']),
+                cell(finding['blocking_rationale']) + f" **Fix:** {cell(finding['fix'])}",
+                details('Evidence and verification', fields + history),
+            ))
+        else:
+            groups['notes'].extend((heading, finding_fields(finding) + history))
+    return groups
 
 
 def pass_receipts(review, assignments, passes):
@@ -238,23 +283,20 @@ def build_report(d, scope=None, accepted_findings=None, *, final_head=None, cand
         ('Discovery rounds', f"{discovery_rounds}/{d['round_cap']}"), ('Clean rounds', f"{clean_rounds}/{d['clean_required']}"),
         ('Human review', 'Required' if human else 'Not required by skill'), ('Review incomplete', 'Yes' if incomplete else 'No'),
     ]
-    totals = []
-    for label, group in [('Open', opened), ('Resolved', [f for f in fs if f['status'] == 'RESOLVED'])]:
-        totals.append((label, *(sum(f['severity'] == severity for f in group) for severity in SEVERITIES)))
-    lines = [f'# {title} — {verdict}', table(['Metadata', 'Value'], metadata),
-             '## Executive summary', cell(d['summary']), table(['Findings', *SEVERITIES], totals), '## Actionable findings']
-    if reconciliation:
-        lines.append(reconciliation)
-    if not fs: lines.append('No actionable findings identified within the reviewed scope.')
-    for f in sorted(fs,key=lambda f: SEVERITIES.index(f['severity'])):
-        lines.append(f"### [{f['severity']}] {cell(f['id'])} — {cell(f['title'])}")
-        lines.append('\n'.join(f'- **{label}:** {cell(f[k])}' for label,k in [('Location','location'),('Status','status'),('Origin','origin'),('Blocking','blocking'),('Blocking rationale','blocking_rationale'),('Confidence','confidence'),('Root cause','root_cause'),('Failure scenario','failure'),('Evidence','evidence'),('Expected behavior','expected'),('Recommended fix','fix'),('Verification','verification')]))
-    lines += ['## Review coverage', *coverage, *lifecycle, f'{examined}/{len(applicable)} applicable obligations examined. This is not proof of correctness.','<details>\n<summary>Evidence ledger</summary>',table(['ID','Obligation','Evidence','Status'],[(o['id'],o['obligation'],o['evidence'],o['status']) for o in obs]),'</details>','## Verification checks',table(['Check','Required','Result','Evidence'],[(c['name'],c['required'],c['result'],c['evidence']) for c in d['checks']]) if d['checks'] else 'No checks recorded.']
-    if not public:
-        lines += ['## Review execution and cost','<details>\n<summary>Models, effort and usage</summary>',table(['Role / round','Actual model','Actual effort','New findings'],[(m['role'],m.get('model','unknown'),m.get('effort','unknown'),m.get('new_findings','unknown')) for m in d['models']]),f"- Independence: {cell(d['independence'])}\n- Usage: {cell(d.get('usage','unavailable'))}\n- Budget exhausted: {d['budget_exhausted']}",'</details>']
-    if d['phase']=='verification':
-        require('previous_head' in d and 'tracking' in d and 'invalidated_obligations' in d,'Verification requires previous_head, tracking, invalidated_obligations')
-        lines += ['## Remediation tracking',f"Previous head: {cell(d['previous_head'])}",table(['ID','Previous','Current','Evidence'],[(t['id'],t['previous'],t['current'],t['evidence']) for t in d['tracking']]),'New finding origins: '+', '.join(f'{origin}: '+(', '.join(cell(f['id']) for f in fs if f['origin']==origin) or 'none') for origin in ('MISSED','INTRODUCED','PRE_EXISTING')),'Invalidated obligations: '+cell(d['invalidated_obligations'])]
+    verification = d['phase'] == 'verification'
+    tracking = []
+    if verification:
+        require(all(key in d for key in ('previous_head', 'tracking', 'invalidated_obligations')),
+                'Verification requires previous_head, tracking, invalidated_obligations')
+        tracking = d['tracking']
+    resolved = [f for f in fs if f['status'] == 'RESOLVED']
+    blockers = [f for f in opened if f['blocking']]
+    ordered = sorted(fs, key=lambda f: SEVERITIES.index(f['severity']))
+    ledger = table(['ID', 'Obligation', 'Evidence', 'Status'],
+                   [(o['id'], o['obligation'], o['evidence'], o['status']) for o in obs])
+    obligation_count = f'{examined}/{len(applicable)} applicable obligations examined. This is not proof of correctness.'
+    checks = table(['Check', 'Required', 'Result', 'Evidence'],
+                   [(c['name'], c['required'], c['result'], c['evidence']) for c in d['checks']]) if d['checks'] else 'No checks recorded.'
     limitations = list(d['limitations'])
     if incomplete_passes:
         limitations.append('Incomplete passes: ' + ', '.join(incomplete_passes))
@@ -262,9 +304,71 @@ def build_report(d, scope=None, accepted_findings=None, *, final_head=None, cand
         limitations.append('Draft. Verify the final head and adjudicate reviewer passes to finalize.')
     if accepted_findings is None:
         limitations.append('Accepted finding inventory unavailable.')
-    lines += ['## Limitations', '\n'.join('- '+cell(x) for x in limitations) or 'None reported.', '## Fix verdict' if fix_from else '## Merge recommendation',f'**{verdict}**', 'Resolve blocking findings and failed checks.' if blocked else 'Complete outstanding coverage and checks.' if incomplete else 'No blocking findings identified in the reviewed scope.', 'Human review required.' if human else '', 'Review remains incomplete.' if incomplete else '', review_marker(d['pr'])]
+    limits = '\n'.join('- ' + cell(x) for x in limitations) or 'None reported.'
+    warnings = ' '.join(message for applies, message in (
+        (human, 'Human review required.'), (incomplete, 'Review remains incomplete.'),
+    ) if applies)
+    if public:
+        headline = {'CHANGES_REQUIRED': 'Changes requested', 'INCOMPLETE': 'Review incomplete',
+                    'NO_BLOCKING_FINDINGS': 'No blocking findings'}[verdict]
+        if fix_from:
+            headline = 'Fix verdict — ' + headline
+        counts = [f'`{d["head_sha"][:8]}`', f'{len(blockers)} blocking findings',
+                  f'{len(opened) - len(blockers)} nonblocking']
+        check_counts = Counter(c['result'] for c in d['checks'])
+        check_summary = ', '.join(f'{check_counts[result]} {label}' for result, label in
+                                  [('PASS', 'passed'), ('FAIL', 'failed'), ('NOT RUN', 'not run')] if check_counts[result])
+        lines = [f'## {headline}', ' · '.join(counts), cell(d['summary']), warnings,
+                 f'**Verification:** {check_summary or "No checks recorded"}']
+        failed_obligations = sum(o['status'] == 'FAIL' for o in obs)
+        if blocked and not blockers and failed_obligations:
+            lines.append(f'**Failed obligations:** {failed_obligations}')
+        if verification:
+            previous_ids = {row['id'] for row in tracking if row['previous'] in ('OPEN', 'REOPENED', 'RESOLVED')}
+            still_open = sum(f['id'] in previous_ids for f in opened)
+            new = len(opened) - still_open
+            newly_resolved = sum(row['previous'] in ('OPEN', 'REOPENED') and row['current'] == 'RESOLVED' for row in tracking)
+            lines.append(f'**Re-review:** {new} new · {still_open} carried or reopened · {newly_resolved} resolved this round')
+        groups = public_findings(ordered, tracking)
+        lines += groups['blockers']
+        if groups['notes']:
+            lines.append(details(f'Nonblocking findings · {len(opened) - len(blockers)}', *groups['notes']))
+        if resolved:
+            lines.append(details(f'Resolved findings · {len(resolved)}', *groups['resolved']))
+        lines.append(details('Verification checks', checks))
+        lines.append(details('Coverage and evidence ledger', *coverage, *lifecycle, obligation_count, ledger))
+        context = [table(['Metadata', 'Value'], metadata)]
+        if reconciliation:
+            context.append(reconciliation)
+        if verification:
+            context += [f"**Previous head:** `{cell(d['previous_head'])}`",
+                        '**Invalidated obligations:** ' + cell(d['invalidated_obligations'])]
+            ids = {f['id'] for f in fs}
+            other_history = [(t['id'], t['previous'], t['current'], t['evidence']) for t in tracking if t['id'] not in ids]
+            if other_history:
+                context.append(table(['ID', 'Previous', 'Current', 'Evidence'], other_history))
+        lines.append(details('Review scope and limitations', *context, '### Limitations', limits))
+    else:
+        totals = [(label, *(sum(f['severity'] == severity for f in group) for severity in SEVERITIES))
+                  for label, group in [('Open', opened), ('Resolved', resolved)]]
+        lines = [f'# {title} — {verdict}', table(['Metadata', 'Value'], metadata),
+                 '## Executive summary', cell(d['summary']), table(['Findings', *SEVERITIES], totals), '## Actionable findings']
+        if reconciliation:
+            lines.append(reconciliation)
+        if not fs:
+            lines.append('No actionable findings identified within the reviewed scope.')
+        for finding in ordered:
+            lines += [finding_heading(finding), finding_fields(finding)]
+        lines += ['## Review coverage', *coverage, *lifecycle, obligation_count, details('Evidence ledger', ledger),
+                  '## Verification checks', checks]
+        lines += ['## Review execution and cost','<details>\n<summary>Models, effort and usage</summary>',table(['Role / round','Actual model','Actual effort','New findings'],[(m['role'],m.get('model','unknown'),m.get('effort','unknown'),m.get('new_findings','unknown')) for m in d['models']]),f"- Independence: {cell(d['independence'])}\n- Usage: {cell(d.get('usage','unavailable'))}\n- Budget exhausted: {d['budget_exhausted']}",'</details>']
+        if verification:
+            lines += ['## Remediation tracking',f"Previous head: {cell(d['previous_head'])}",table(['ID','Previous','Current','Evidence'],[(t['id'],t['previous'],t['current'],t['evidence']) for t in tracking]),'New finding origins: '+', '.join(f'{origin}: '+(', '.join(cell(f['id']) for f in fs if f['origin']==origin) or 'none') for origin in ('MISSED','INTRODUCED','PRE_EXISTING')),'Invalidated obligations: '+cell(d['invalidated_obligations'])]
+        lines += ['## Limitations', limits, '## Fix verdict' if fix_from else '## Merge recommendation', f'**{verdict}**',
+                  'Resolve blocking findings and failed checks.' if blocked else 'Complete outstanding coverage and checks.' if incomplete else 'No blocking findings identified in the reviewed scope.',
+                  'Human review required.' if human else '', 'Review remains incomplete.' if incomplete else '']
+    lines.append(review_marker(d['pr']))
     summary = [f'**{title} — {verdict}** at `{d["head_sha"][:8]}`.']
-    blockers = [finding for finding in opened if finding['blocking']]
     if blockers:
         summary.extend(['', *(f'- **{cell(f["id"])} {cell(f["title"])}** — {cell(f["location"])}' for f in blockers)])
     if incomplete:
@@ -289,7 +393,7 @@ def main():
     p.add_argument('--candidate-pass', type=Path, action='append', default=[], help='One reviewer pass JSON file (repeat for all passes)')
     p.add_argument('--assignments', type=Path, help='Pinned plan listing the required pass receipts')
     p.add_argument('--final-head', help='Full SHA from the final checked-out commit or PR head')
-    p.add_argument('--public', action='store_true', help='Omit execution and cost details')
+    p.add_argument('--public', action='store_true', help='Render a compact PR comment with collapsible details')
     p.add_argument('--summary-output', type=Path, help='Write a summary using the original finding links')
     p.add_argument('-o', '--output', type=Path)
     a=p.parse_args()

@@ -39,7 +39,7 @@ Checkpoint long reviews by saving completed pass results, pinned scope, resolved
 
 Finalize against the actual SHA, inventory, assignments, receipts, and adjudication. Use the [generated summary](README.md#finalize) and link the report. If finalization fails, report `INCOMPLETE` and name the blocker. Anchor snippets at the head or the diff's starting commit for removals. Disclose ambiguous anchors.
 
-[Publish](README.md#publish) every finalized PR review. Edit the first report comment and submit approval, changes requested, or comment with only its permalink. Omit execution telemetry. Report verified links and review state. Honor local-only and comment-only requests. Branch reviews stay local.
+[Publish](README.md#publish) every finalized PR review. Edit the first report comment and submit approval, changes requested, or comment with only its permalink. Use the generated compact comment with expandable evidence. Report verified links and review state. Honor local-only and comment-only requests. Branch reviews stay local.
 
 ## 5. Verify fixes
 

@@ -60,6 +60,8 @@ python3 scripts/review_tools.py publish review.json --scope scope.json --assignm
   --provider gitea --remote origin --confirm
 ```
 
-The publisher creates a report comment once and edits the first marked comment on every re-review. Use its original posting account. It verifies both SHAs and reads back the comment and formal review. Formal reviews contain only the report permalink. It requests changes for blockers, approves complete clean full reviews eligible for approval, and submits a comment otherwise, including self-reviews. Use `--comment-only` for report-comment-only requests. PR text omits execution telemetry. Refs can change between check and write.
+The publisher creates a report comment once and edits the first marked comment on every re-review. Use its original posting account. It verifies both SHAs and reads back the comment and formal review. Formal reviews contain only the report permalink. It requests changes for blockers, approves complete clean full reviews eligible for approval, and submits a comment otherwise, including self-reviews. Use `--comment-only` for report-comment-only requests. Refs can change between check and write.
+
+The PR comment shows the verdict and every blocker’s impact and fix. Expand evidence, nonblocking findings, resolved findings, coverage, checks, or limitations for detail. The renderer uses the existing review records and keeps execution telemetry local. Preview with `render_report.py --public`.
 
 Token publishing uses `--url HTTPS_URL --owner OWNER --repo REPO` and `PR_REVIEW_TOKEN`. Use `--provider github` with `https://api.github.com` for GitHub.
