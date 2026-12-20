@@ -49,7 +49,7 @@ Follow the table with the measured scope, pricing sources/rates/currency, lead s
 ## Improve
 
 - Choose the smallest change that addresses an observed cause. Prefer a clearer step or completion criterion for agent decisions and a deterministic helper for repeated mechanical work.
-- Before adding a workflow skill, check whether a script behind an existing skill handles the repeated mechanics. Apply `code-principle`'s repeated mechanical work guidance for helper placement, discovery, and output contracts.
+- Before adding a workflow skill, check whether a script behind an existing skill handles the repeated mechanics. Keep reusable skill helpers in the skill's scripts directory. Document invocation, output paths and failure status.
 - When editing a skill, apply the installed `writing-for-agents` skill and its `SKILL-MECHANICS.md`. Preserve the skill's invocation choice unless the observed problem concerns invocation. Apply coding guidance when changing scripts.
 - Make the requested edit in the canonical source, update the installed copy when it is used for the next run, and run focused checks. Keep unrelated work intact.
 - Record the change and its expected observable effect in the ledger as `⏳ UNVERIFIED`. Mark it `✅ FIXED` only after a later run demonstrates the behavior.

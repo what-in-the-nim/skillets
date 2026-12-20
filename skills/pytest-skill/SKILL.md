@@ -4,9 +4,6 @@ description: >
   Pytest syntax and examples for fixtures, parametrization, markers, mocking,
   and conftest configuration. Use when writing Python tests or answering pytest
   usage questions. Companion reference to testing-principle.
-languages:
-  - Python
-category: unit-testing
 license: MIT
 metadata:
   author: TestMu AI
@@ -15,7 +12,7 @@ metadata:
 
 # Pytest Reference
 
-Apply [testing-principle](../testing-principle/SKILL.md) for test design and repository conventions. These examples illustrate syntax; adapt their layout, classes, dependencies, and mocks to that policy.
+When available, apply [testing-principle](../testing-principle/SKILL.md) for test design and repository conventions. These examples illustrate syntax; adapt their layout, classes, dependencies, and mocks to that policy.
 
 Read only the relevant section of [the playbook](reference/playbook.md):
 
@@ -32,6 +29,5 @@ Read only the relevant section of [the playbook](reference/playbook.md):
 | Test classes | §8 |
 | CI | §9 |
 | Troubleshooting | §10 |
-| Production checklist | §11 |
 
-Mock only justified boundaries. Assert interactions when the outgoing interaction is the contract; prefer destination, payload, or result assertions over incidental call counts.
+For indirect fixtures, matrices, async mocks and optional plugin syntax, see [advanced patterns](reference/advanced-patterns.md). Use the project’s selected dependencies, discovery rules and coverage settings.

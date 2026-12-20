@@ -4,10 +4,9 @@ Personal, reusable skills for agentic coding.
 
 ## Skills
 
-- [`code-principle`](skills/code-principle/SKILL.md) — surgical coding defaults for formatting, documentation, composition, comments, and scope.
+- [`win-mode`](skills/win-mode/SKILL.md) — Win’s production engineering defaults for implementation, debugging, refactoring and review.
 - [`code-guide`](skills/code-guide/SKILL.md) — iterative, source-grounded explanations of code, diffs, PR changes, classes, modules, and packages.
 - [`code-qa`](skills/code-qa/SKILL.md) — concise, source-grounded guidance through code created or changed in the current task.
-- [`class-design`](skills/class-design/SKILL.md) — principles for cohesive, minimal, invariant-preserving, and lifecycle-safe classes.
 - [`testing-principle`](skills/testing-principle/SKILL.md) — pytest guidance for realistic collaborators, test organization, fixtures, parametrization, and assertions.
 - [`maintain-tests`](skills/maintain-tests/SKILL.md) — audit suite health with `$maintain-tests orchestrator` or apply and verify cost reductions with `$maintain-tests optimize orchestrator`.
 - [`pytest-skill`](skills/pytest-skill/SKILL.md) — pytest examples and reference material for fixtures, parametrization, markers, mocking, and configuration.
@@ -16,7 +15,15 @@ Personal, reusable skills for agentic coding.
 - [`skill-improvement`](skills/skill-improvement/SKILL.md) — user-invoked skill to record real runs, compare friction and cost, and refine the skill with a follow-up check.
 - [`quick-refactor`](skills/quick-refactor/SKILL.md) — Sol proposes three choices; the user selects before detailed redesign. Python generates HTML with content-selected visualizations.
 
-These are the canonical package names for the coding-principle, code-guide, code-qa, class-design, testing-principle, maintain-tests, pytest, quick-refactor, Gitea, systematic PR review, and skill-improvement skills.
+## Production engineering defaults
+
+`win-mode` replaces `code-principle` and `class-design`. Keep `testing-principle` for verification and add `pytest-skill` for Python syntax. The [behavioral comparisons](tests/win-mode/README.md) live outside the installed packages.
+
+For automatic use, add this line to the applicable agent instructions after installation.
+
+> Use the win-mode skill whenever writing, modifying, debugging, refactoring or reviewing production code.
+
+When upgrading, update old instruction pointers and retire only obsolete installations after checking for local edits. For a selective local installation, link the desired skill directories directly under `~/.agents/skills/`. The local installer installs every package.
 
 ## Install
 
