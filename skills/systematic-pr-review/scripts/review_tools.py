@@ -43,8 +43,18 @@ def anchor(repo, ref, path, snippet):
 
 
 PROFILES={'LOW':(1,1,0,'medium'),'MEDIUM':(2,2,1,'medium'),'HIGH':(3,3,1,'high'),'CRITICAL':(3,4,2,'high')}
-def plan(risk,provider):
-    n,r,c,e=PROFILES[risk]; budget,standard,premium={'openai':('Luna','Sol','Astra'),'claude':('Haiku','Sonnet','Opus')}[provider]
+def reviewer_count(risk, concerns):
+    n = PROFILES[risk][0]
+    if concerns is None:
+        return n
+    if not concerns or any(not c.strip() for c in concerns):
+        raise ValueError("Name each independent concern")
+    floor = {"LOW": 1, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 3}[risk]
+    return max(floor, min(n, len({c.strip().casefold() for c in concerns})))
+
+def plan(risk,provider,concerns=None):
+    _,r,c,e=PROFILES[risk]; budget,standard,premium={'openai':('Luna','Sol','Astra'),'claude':('Haiku','Sonnet','Opus')}[provider]
+    n = reviewer_count(risk, concerns)
     return dict(risk=risk,reviewers=n,round_cap=r,clean_required=c,human_required=risk=='CRITICAL',roles={'coordinator':[budget,'low'],'discovery':[standard,e],'audit':[standard,'medium'],'verification':[standard,e],'escalation':[premium,'high']},note='Requested settings only; verify host support. Risk must be semantically assessed.')
 def merge(previous,batches):
     result={f['id']:dict(f) for f in previous}; fingerprints={f['fingerprint']:f['id'] for f in previous if f.get('fingerprint')}; conflicts=[]
@@ -223,6 +233,7 @@ def main():
     resolve.add_argument('snippet_file', type=Path)
     resolve.add_argument('--repo', default='.')
     q=s.add_parser('plan'); q.add_argument('risk',choices=PROFILES); q.add_argument('provider',choices=['openai','claude'])
+    q.add_argument('--concern', action='append')
     q=s.add_parser('merge'); q.add_argument('previous'); q.add_argument('batches',nargs='+')
     q=s.add_parser('compare'); q.add_argument('old'); q.add_argument('new')
     q=s.add_parser('usage'); q.add_argument('records')
@@ -241,7 +252,7 @@ def main():
     try:
         if a.cmd=='collect': out=collect(a.repo,a.base,a.head,a.fix_from)
         elif a.cmd == 'anchor': out = anchor(a.repo, a.commit, a.path, a.snippet_file.read_bytes())
-        elif a.cmd=='plan': out=plan(a.risk,a.provider)
+        elif a.cmd=='plan': out=plan(a.risk,a.provider,a.concern)
         elif a.cmd=='merge': out=merge(load(a.previous),[load(x) for x in a.batches])
         elif a.cmd=='compare': out=compare(load(a.old),load(a.new))
         elif a.cmd=='usage': out=usage(load(a.records))

@@ -23,13 +23,15 @@ Resolve path-scoped repository guidance before dispatch. Record each rule's sour
 | High | Concurrency, lifecycle, auth, migrations, or cross-service contracts | 3 | 3 | 1 | High |
 | Critical | Irreversible operations, security boundaries, or safety-sensitive changes | 3 | 4 | 2 | High |
 
-Discovery caps exclude audit and fix verification. Require human review for critical changes. Respect user budgets and model preferences. Use `plan` for default routing. Resolve model and effort aliases through the host. Use supported fallbacks or the current session, and record actual settings. Provider changes, paid calls, and effort above High require authorization. Use distinct sequential passes if independent agents are unavailable. Combine audit and validation on low-risk changes.
+Discovery caps exclude audit and fix verification. Require human review for critical changes. Respect user budgets and model preferences. Use the table for unknown breadth. For bounded changes, give [the planner](README.md#review-runs) one `--concern` per independent failure mode. Preserve effort and audits. Expand discovery on uncertainty. Resolve model and effort aliases through the host. Use supported fallbacks or the current session, and record actual settings. Provider changes, paid calls, and effort above High require authorization. Use distinct sequential passes if independent agents are unavailable. Combine audit and validation on low-risk changes.
 
 ## 3. Discover and validate
 
 Map callers, contracts, invariants, and failure paths. Assign stable obligations with paths, reviewer, evidence, and status (`PASS`, `FAIL`, `NA` with rationale, or `UNVERIFIED`). For lifecycle changes, assign each affected invariant across adjacent states and transitions before dispatch. See [lifecycle coverage](README.md#lifecycle-coverage).
 
-Record [assignments](README.md#finalize) before dispatch. Give reviewers pinned scope and distinct lenses. Save each pass's evidence and candidates, including zero-finding audits. Trace dependencies, flag tautological tests, and run safe checks from the pinned head. Verify workspace imports.
+Apply [testing-principle](../testing-principle/SKILL.md) to changed tests and coverage of changed behavior, even when the diff contains no tests. Assign this check within the planned passes. Trace a plausible fault through the responsible component and its callers. For fixes, establish why the defect escaped and whether the relevant suite now catches it. Flag missing, tautological, weakened, or unreliable coverage with evidence of what could go wrong. Separate style preferences from findings and weigh findings by impact.
+
+Start a [review run](README.md#review-runs) before dispatch. Record exact dependency paths on obligations. Derive expected behavior independently before opening optional verification evidence. Challenge each claim and missing obligation. Reuse matching proof after checking revision, environment, inputs and provenance. Probe gaps and contradictory results. Give reviewers pinned scope and distinct lenses. Save each pass's evidence and candidates, including zero-finding audits. Trace dependencies and run needed safe checks from the pinned head. Verify workspace imports.
 
 Adjudicate every candidate with reasons. Verify causality, reachability, and attribution. Preserve stable IDs in `accepted.json`. Audit obligations and files separately. Mark paths `REVIEWED`, `EXCLUDED` with rationale, or `UNREVIEWED`. Record clean audits after settling required obligations.
 
@@ -37,12 +39,12 @@ Checkpoint long reviews by saving completed pass results, pinned scope, resolved
 
 ## 4. Report and publish
 
-Finalize against the actual SHA, inventory, assignments, receipts, and adjudication. Use the [generated summary](README.md#finalize) and link the report. If finalization fails, report `INCOMPLETE` and name the blocker. Anchor snippets at the head or the diff's starting commit for removals. Disclose ambiguous anchors.
+Use `review_run.py finalize` against the actual SHA, inventory, assignments, receipts, and adjudication. Use the [generated summary](README.md#finalize) and link the report. If finalization fails, report `INCOMPLETE` and name the blocker. Anchor snippets at the head or the diff's starting commit for removals. Disclose ambiguous anchors.
 
 [Publish](README.md#publish) every finalized PR review. Edit the first report comment and submit approval, changes requested, or comment with only its permalink. Use the generated compact comment with expandable evidence. Report verified links and review state. Honor local-only and comment-only requests. Branch reviews stay local.
 
 ## 5. Verify fixes
 
-Load the previous ledger. Verify each fix and adjacent states at the new head. Carry coverage only when code, dependencies, and assumptions still support it. Record the prior SHA and rationale. Reopen discovery for material scope or risk changes. Label fix-only verdicts as such. Classify late findings as `MISSED`, `INTRODUCED`, or `PRE_EXISTING` and unworsened.
+Use [incremental review](README.md#incremental-review) with the previous ledger. Verify each fix and adjacent states at the new head. Carry coverage only when code, dependencies, and assumptions still support it. Record the prior SHA and rationale. Reopen discovery for material scope or risk changes. Label fix-only verdicts as such. Classify late findings as `MISSED`, `INTRODUCED`, or `PRE_EXISTING` and unworsened.
 
 For legacy `review-pr` reports, match root causes, assign stable IDs, and retain prior evidence and SHA. Map `NEW` and `STILL_OPEN` to `OPEN`, and `FIXED` to `RESOLVED`. Disclose missing history. Persist reports only in an authorized location.

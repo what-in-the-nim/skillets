@@ -24,6 +24,7 @@ class Report:
     markdown: str
     summary: str
     event: str | None
+    verdict: str
 
 def cell(value):
     return str(value).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('|', r'\|').replace('\n', ' ').replace('\r', ' ')
@@ -379,7 +380,7 @@ def build_report(d, scope=None, accepted_findings=None, *, final_head=None, cand
         event = 'REQUEST_CHANGES'
     elif verdict == 'NO_BLOCKING_FINDINGS' and not (fix_from or human):
         event = 'APPROVED'
-    return Report('\n\n'.join(x for x in lines if x) + '\n', '\n'.join(summary) + '\n', event)
+    return Report('\n\n'.join(x for x in lines if x) + '\n', '\n'.join(summary) + '\n', event, verdict)
 
 
 def render(*args, **kwargs):
