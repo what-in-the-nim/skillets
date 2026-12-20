@@ -21,6 +21,10 @@ Explicit user requirements and repository conventions come first. TDD controls t
 6. **Assert contracts.** Prefer public outcomes and state over call order, representation, or incidental interactions. Private tests are exceptions for critical, complex or safety-sensitive logic that public tests cannot cover precisely enough. Keep them few, justify their coupling in the name or a short comment, and avoid using them to bypass awkward public behavior.
 7. **Verify.** Run the narrowest relevant pytest target through the project's documented validation command when available. Reuse its environment, asset preparation, and result collection; retain the command, exit code, full log, and test counts or collection failures. For repeated setup or log handling, apply `code-principle`'s repeated mechanical work guidance. Inspect collected node IDs for discoverable files, classes, and cases; verify selection by file and class/node ID. Audit every new or changed test against steps 1–6.
 
+## When rewriting tests
+
+Map each removed assertion to the behavior its replacement protects. For changed or uncertain checks, run the old and new cases against the same plausible fault in isolation. Both should pass on clean code and fail for the intended reason with the fault present. A cached result can hide repeated work even when construction counts stay constant. If the replacement misses the fault or comparison is blocked, retain the original protection and report the gap. Document any authorized change in the guarantee.
+
 ## Live LLM testing
 
 For tests that can consume hosted LLM tokens, reuse an existing live-test switch or add `--run-live-llm`. A fixture selects deterministic mocked responses by default and the real provider in live mode. Change only the LLM boundary: run parsing and downstream behavior in both modes, rather than skipping the test by default.

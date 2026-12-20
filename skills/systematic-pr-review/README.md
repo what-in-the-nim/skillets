@@ -22,6 +22,15 @@ python3 scripts/review_tools.py usage usage-records.json
 - `compare` checks stable IDs and statuses. Re-scope when the base changes and validate every claimed fix against the new head.
 - `usage` summarizes observed `input_tokens`, `output_tokens`, `cached_input_tokens`, and `cost_usd`. Omit unknown values.
 
+## Fresh coordinator
+
+Use this trial when earlier implementation history dominates the conversation. Start one coordinator without inherited conversation. Check host support for independent reviewers at the next depth first. If unavailable, keep the current coordinator. Preserve the user's model, effort and spend limits.
+
+1. The original lead prepares a private handoff with repository location, target, pinned scope and diff, phase, intent, acceptance criteria, applicable rules, validation commands, CI evidence locations, constraints and any prior ledger. Pass paths and exact SHAs. Leave implementation discussion and proposed conclusions out.
+2. The fresh coordinator verifies the pins and inventory, owns steps 2–4 through local finalization and performs any requested fix verification. Dispatch independent reviewers and audits within the normal risk limits. Never hand off coordination again. Return the run path, coverage, findings, limitations and agent IDs. Reserve external actions for the lead.
+3. The lead checks finalization, required receipts, base and head freshness, and coverage before publishing once under the original instructions. If context or access is missing, resume from valid checkpoints with the original coordinator. Reopen changed scope. Preserve failed attempts in usage.
+4. Record mode, time and tokens separately for the lead, coordinator and reviewers. When available, use the optional [trace collector](../skill-improvement/USAGE.md) after completion. Compare combined cost, elapsed time, coverage and confirmed findings against a comparable same-context run with the same scope, models and effort. Exclude duplicate publication. Report unmatched comparisons as inconclusive.
+
 ## Review runs
 
 Use a fresh private directory per revision. Keep raw proof, commands and telemetry local. Start from the collected scope. The default plan uses the risk table. Repeat `--concern` for distinct failure modes when breadth is known. The count stays within the table maximum, with floors of one for low and medium, two for high and three for critical. Group related concerns, cover every concern and keep the independent audit. An optional positional JSON array of custom passes replaces generated assignments.
