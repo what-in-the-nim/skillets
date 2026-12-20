@@ -1,32 +1,40 @@
 ---
 name: testing-principle
-description: Apply behavior-focused pytest design when writing, revising, or reviewing Python tests.
+description: Design, revise, optimize, or review tests across languages. Choose verification for changed behavior, diagnose escaped defects, and assess existing evidence even when a diff contains no tests.
 ---
 
-# Testing Principle
+# Testing principle
 
-Optimize for realistic behavior and readability before speed or isolation.
+A test is an executable explanation of behavior. Identify the guarantee first. Choose the least expensive reliable evidence that would expose a violation. Preserve established guarantees as the implementation evolves.
 
-## Composition
+Respect user constraints, repository validation rules, and language idioms. TDD governs sequencing. For pytest syntax use [pytest-skill](../pytest-skill/SKILL.md) when available.
 
-Explicit user requirements and repository conventions come first. TDD controls test-first sequencing; this skill controls test design, including the private-logic exception below. Preserve agreed test boundaries; resolve conflicts with an explicit public-only requirement before adding private tests. Use [pytest-skill](../pytest-skill/SKILL.md) for syntax.
+## Decide what to prove
 
-## Process
+1. **State the guarantee.** Trace requirements to the code that establishes each outcome and the callers that expose it. Identify invariants, plausible mistakes, and observable consequences. Distinguish confirmed requirements from assumptions. Reason briefly for simple changes. For complex ones, map guarantees to failure modes, evidence, and gaps.
+2. **Prevent recurring mistakes.** Prefer types, interfaces, constraints, isolation, and build rules that prevent invalid states or reject the wrong artifact automatically. Keep improvements proportional and in scope.
+3. **Inspect existing coverage.** Check related cases, fixtures, discovery, and trustworthy results before adding work. For defects follow [regression testing](references/regression-testing.md). Explain why the bug escaped. Improve the relevant case, assertion, or boundary first. A verified fix requires the same check to expose the original defect and pass after correction. Disclose incomplete reproduction.
+4. **Close distinct gaps.** Use the [technique and execution tables](references/verification-selection.md) when choosing checks. Cover variations at the decision owner and representative success and failure through callers. For generated inputs or sequences see [properties and invariants](references/properties-and-invariants.md). For rewrites, algorithms, or compatibility see [behavioral equivalence](references/behavioral-equivalence.md).
 
-1. **Locate.** Identify the source module and public interface; classify unit versus integration coverage. Preserve existing test layout. For a new layout, mirror source paths under `tests/unit` (`src/acme/webhooks/sender.py` → `tests/unit/acme/webhooks/test_sender.py`); organize `tests/integration` by boundary or workflow.
-2. **Model behavior.** Identify outcomes, failure modes, and input boundaries. Trace each claimed outcome to the component that establishes it. For acknowledgements and lifecycle receipts, distinguish admission or buffering from completion and interruption; test the state each receipt claims. For concurrency-sensitive behavior, control a relevant interleaving with events or barriers at the shared-state boundary; assert each operation's public outcome and the final state. Group related scenarios in stateless, behavior-named classes such as `TestWebhookFail`, without `__init__`. Classes represent behaviors, not production classes or shared setup.
-3. **Choose collaborators.** Prefer real domain objects and in-process implementations. Replace only unavailable, destructive, nondeterministic, or prohibitively costly boundaries; runtime alone does not justify mocking. Prefer small fakes to interaction-heavy mocks. Keep the production path to the outcome owner intact; a controlled boundary fake should model relevant buffering, completion, and failure behavior. For LLM calls, apply the live-testing section below.
-4. **Build fixtures.** Move complex or repeated construction into fixtures; keep actions and assertions visible. Use factory fixtures for variants. Choose the narrowest safe scope: function for mutable state, class/module for safely shared expensive setup, session for immutable or explicitly resettable resources. Broader scope requires reliable isolation.
-5. **Parametrize.** Combine input variations sharing behavior; separate cases with different setup, action, or outcomes. Cover relevant normal, boundary, empty, invalid, and regression inputs. Add readable IDs when values alone are unclear.
-6. **Assert contracts.** Prefer public outcomes and state over call order, representation, or incidental interactions. Private tests are exceptions for critical, complex or safety-sensitive logic that public tests cannot cover precisely enough. Keep them few, justify their coupling in the name or a short comment, and avoid using them to bypass awkward public behavior.
-7. **Verify.** Run the narrowest relevant pytest target through the project's documented validation command when available. Reuse its environment, asset preparation, and result collection; retain the command, exit code, full log, and test counts or collection failures. For repeated setup or log handling, apply `code-principle`'s repeated mechanical work guidance. Inspect collected node IDs for discoverable files, classes, and cases; verify selection by file and class/node ID. Audit every new or changed test against steps 1–6.
+## Make the evidence convincing
+
+- Exercise the real production path. Prefer real infrastructure when practical. Replace paid and external interactions by default. Check artifact identity. Use [test boundaries](references/test-boundaries.md) for controls, doubles, private logic, and live providers.
+- Follow [test design](references/test-design.md) for grouping, helpers, and parametrization. Separate Arrange, Act, Assert with blank lines. Keep scenario inputs, one logical action, and cohesive assertions visible. Compare [unit](references/examples/unit.md), [integration](references/examples/integration.md), and [end-to-end](references/examples/end-to-end.md) examples.
+- Use independent expectations. Verify meaningful preconditions, consequences, and state preserved after rejection. Control time and interleavings. See [reliability](references/test-reliability.md) for failures, concurrency, and recovery. Never suppress unexplained failures or weaken assertions for a green run. New `xfail` markers require explicit repository policy or user approval.
+- Challenge false positives. Use [verification effectiveness](references/verification-effectiveness.md) for risky logic, mutation checks, or reusable verification software. Preserve historical guarantees through refactors. Justify changed expectations from independent requirements.
 
 ## When rewriting tests
 
 Map each removed assertion to the behavior its replacement protects. For changed or uncertain checks, run the old and new cases against the same plausible fault in isolation. Both should pass on clean code and fail for the intended reason with the fault present. A cached result can hide repeated work even when construction counts stay constant. If the replacement misses the fault or comparison is blocked, retain the original protection and report the gap. Document any authorized change in the guarantee.
 
-## Live LLM testing
+## Execute and assess
 
-For tests that can consume hosted LLM tokens, reuse an existing live-test switch or add `--run-live-llm`. A fixture selects deterministic mocked responses by default and the real provider in live mode. Change only the LLM boundary: run parsing and downstream behavior in both modes, rather than skipping the test by default.
+Use documented project commands, environments, assets, and result collection. Confirm discovery and selection. Iterate on focused cases, then run complete inexpensive suites and required checks. Broaden when impact is uncertain. Follow [verification economics](references/verification-economics.md) for evidence reuse, optimization, and tooling. Reducing verification strength or delaying required detection needs explicit user approval or authorizing repository policy.
 
-Run live mode only when requested or required by project validation policy, with credentials available. Otherwise report live coverage as unverified.
+When reviewing, inspect coverage even for production-only changes. For each affected guarantee ask:
+
+- **Relevance** — Does the check establish the promised outcome? Would a different correct implementation pass?
+- **Sensitivity** — Which plausible defect would it catch? Could a broken implementation still pass?
+- **Fidelity** — Which artifact, dependencies, and environment did it actually exercise?
+
+Report concrete consequences separately from style preferences. Summarize what passed, failed, was skipped, was expected to fail, or remains unverified. Keep routine reports brief. Limit claims to what the evidence establishes.
