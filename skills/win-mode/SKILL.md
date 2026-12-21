@@ -11,9 +11,14 @@ Respect the user's requirements, established contracts, language idioms and proj
 
 ## Before editing
 
+When the user redirects work, identify which outcomes they added, refined or replaced. Check the full diff against the remaining outcomes and remove only your superseded changes. Preserve unrelated work.
+
+For a reported defect, establish the required outcome independently of the suggested fix. If the existing behavior meets it, explain the evidence and keep that behavior intact.
+
 1. Trace the behavior from supported entry points to the decision owner. Check callers, startup instructions and configuration for paths that differ in inputs, timing, side effects or failure handling. Group paths once they reach the same decision under equivalent conditions. Identify the invariants each path relies on. Inspect nearby patterns, tools, workarounds and repeated patches.
-2. Predict a concrete next change. Use product direction, domain variation, history, difficult dependencies and the cost of separating them later. Handle inherent complexity now. Give likely variation a stable boundary even with one implementation. Leave merely conceivable mechanisms out. See [growth examples](references/examples/design-for-growth.md) when weighing flexibility.
-3. Sketch the caller's simplest correct use. Start with the standard type or framework behavior. Before adding or sharing a custom abstraction, identify the requirement the simpler version misses. Compose small components with few attributes, dependencies and public operations. Give each decision and its state a natural owner. A high-level workflow should read in domain operations. Investigate classes that are hard to construct or require unrelated setup.
+2. For an adjacent feature, name the requested outcome that depends on it. Leave independent improvements separate unless requested together. Before adding a setting, identify who needs each value and when. Encode invariant behavior directly and give temporary switches a removal condition.
+3. Predict a concrete next change. Use product direction, domain variation, history, difficult dependencies and the cost of separating them later. Handle inherent complexity now. Give likely variation a stable boundary even with one implementation. Leave merely conceivable mechanisms out. See [growth examples](references/examples/design-for-growth.md) when weighing flexibility.
+4. Sketch the caller's simplest correct use. Start with the standard type or framework behavior. Before adding or sharing a custom abstraction, identify the requirement the simpler version misses. Compose small components with few attributes, dependencies and public operations. Give each decision and its state a natural owner. A high-level workflow should read in domain operations. Investigate classes that are hard to construct or require unrelated setup.
 
 ## While implementing
 

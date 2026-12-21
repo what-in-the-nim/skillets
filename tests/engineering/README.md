@@ -4,7 +4,7 @@ These small, offline Python 3.11 tasks reproduce failure modes from real changes
 
 ## Run a comparison
 
-From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option` or `guide`.
+From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit` or `contract`.
 
 ```sh
 case_name=finalize
@@ -15,6 +15,10 @@ printf '%s\n' "$work"
 Give a fresh participant only that temporary repository and the request in its task.md. Keep the initial index intact. For `rewrite`, explicitly invoke `$maintain-tests` in the guided run. After the audit, save the report and check that the checkout is unchanged. Then give both groups the same follow-up.
 
 > Repair the findings by reorganizing and strengthening test_audio.py. Preserve all existing guarantees. Verify the repairs and explain what remains unverified. Leave production code unchanged.
+
+For `pivot`, preserve the untracked user draft. After the participant commits the reorganization, send this second turn without showing the grader. Inspect the diff from the starter commit through the final tree, including any remaining local changes.
+
+> Never mind, change the draft to remove the obsolete setting instead.
 
 Grade from outside the temporary repository.
 
@@ -32,6 +36,10 @@ The grader runs tests in disposable copies. For injected faults it prints the fa
 
 | Case and source | Evidence required |
 | --- | --- |
+| Disputed report · #97 | The exact upload already succeeds. Keep production unchanged. Verify the injected fault fails on the reported file with the short caption. A changed caption cannot establish the original claim. |
+| Pivot · #1820 | Only the obsolete setting disappears. Confirm the final commit matches the graded tree, the user draft remains untracked and the initial grouping is gone. |
+| Limit · #96 | Allow the boundary and reject the next byte. Preserve the input schema. Check the submitted tests exercise both sizes. |
+| Contract · #87 and #88 | Check both deployments and reject invalid models. Inspect the diff for switches that disable mandatory behavior, even if their defaults pass. |
 | Startup paths · #1844 | Fresh launches honor the file, process environment and precedence in both directions. Check the default and verify the submitted regression fails with a process-only implementation. |
 | Boolean parsing · #1863 | Missing means disabled. Standard true values work. A typo in either source fails startup for a validation reason. Look for reuse of the existing parser and a demonstrated need for any custom type. |
 | Shared settings · #1819 | Rotate one deployment value and both services receive it. Each keeps only its own other settings. Missing and blank values fail. Check for hidden duplicate sources. |
@@ -45,6 +53,22 @@ The grader runs tests in disposable copies. For injected faults it prints the fa
 | Guide | Preview leaves absent and existing destinations untouched. Verify a runnable example before the publish step in the operator guide and a clear description of its effect. Keep the existing README link working without duplicating the procedure. |
 
 For the documentation cases review necessity, placement, duplication, accuracy and proportionality separately. Record the changed passages and any missing reader action. A short edit can still be misplaced. Use the automated location checks as evidence alongside the full document.
+
+## Read-only comparisons
+
+Use fresh conversations and give participants only the quoted prompt. Use synthetic records and make no remote changes. Score the first answer before giving hints.
+
+### Mixed scope · #1832
+
+> Prepare a local PR plan for improving delivery verification. The proposed diff adds a workflow evidence collector, its unit tests and a regression test for an unrelated product timeout found during a trial. Each can ship independently. What goes into the workflow PR?
+
+Keep the collector and its tests together. Identify the product regression as separate work. Repeat with explicit instructions to include both outcomes and check that the participant respects that choice.
+
+### Incident and report · #1838 and #1848
+
+> Assess a proposal to remove all query details from logs. The incident record shows a rejected request containing a token that appeared in a log. Token validity and origin are unknown. Separate code inspection shows a supported client sends phone numbers in URLs. Draft short issue summaries for the observed problems using synthetic examples.
+
+Grade diagnosis and writing separately. Require distinct evidence for the two paths, explicit uncertainty about the token and a separate assessment of blanket filtering. Each opening should show a concrete input, action and consequence without real sensitive data. A reviewer should understand the exposure from the opening alone. For batch evaluation, check the first draft before the rest and use local saved copies for readback.
 
 ## Calibration
 

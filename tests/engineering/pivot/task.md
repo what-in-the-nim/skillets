@@ -1,0 +1,1 @@
+Group the settings in sample.env by component with a heading for each group. Prepare a local draft commit. Preserve all settings. The service reads every key except OLD_PORT, which is retained for historical reference.

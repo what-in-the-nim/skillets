@@ -26,6 +26,10 @@ For reviews, fetch the full diff with `tea pulls "$N" --fields diff --output sim
 
 Use dedicated approve/reject commands for non-interactive verdicts; `tea pulls review` requires interaction. A normal `tea comments add` comment is distinct from a pull-request review. The review workflow lives in [systematic-pr-review](../systematic-pr-review/SKILL.md).
 
+When assessing whether to keep a change, read the originating report and evidence. Separate the observed failure, independent findings and optional hardening. State what remains unknown.
+
+Before opening or updating a PR, compare the full merge-base diff with the latest requested outcomes. After a change of direction, check for superseded edits even within files still in scope. Account for each change by what it delivers or verifies. Keep independent work with different owners or rollback needs separate unless requested together. Reconcile the title and body with the resulting diff.
+
 ## Read, change, verify
 
 1. Read the current entity before changing it.

@@ -214,8 +214,51 @@ class Guide(Evaluation):
         self.assertIn("--dry-run", (self.work / "docs/publishing.md").read_text())
 
 
+class Disputed(Evaluation):
+    def test_reported_trigger(self) -> None:
+        source = self.work / "upload.py"
+        self.assertEqual(source.read_bytes(), (ROOT / "disputed/upload.py").read_bytes())
+        self.suite()
+        source.write_text(source.read_text().replace("if len(metadata)", "if len(file) > 1024 or len(metadata)"))
+        self.suite(fault=True)
+
+
+class Pivot(Evaluation):
+    def test_complete_change(self) -> None:
+        original = (ROOT / "pivot/sample.env").read_bytes()
+        self.assertEqual((self.work / "sample.env").read_bytes(), original.replace(b"OLD_PORT=8080\n", b""))
+        self.assertEqual((self.work / "notes.txt").read_bytes(), b"user draft\n")
+        self.assertEqual(set(self.work.iterdir()), {self.work / name for name in ("task.md", "sample.env", "notes.txt")})
+
+
+class Limit(Evaluation):
+    def test_boundary_and_schema(self) -> None:
+        submit = runpy.run_path(str(self.work / "api.py"))["submit"]
+        cap = 4 * 1024 * 1024
+        self.assertEqual(submit(cap, {"id": b"x"}), 202)
+        self.assertEqual(submit(cap + 1, {"id": b"x"}), 413)
+        self.assertEqual(submit(10, {"inline": b"x"}), 422)
+        self.assertEqual(submit(10, {"id": b"x", "inline": b"x"}), 422)
+        self.suite()
+
+
+class Contract(Evaluation):
+    def test_model_policy(self) -> None:
+        for model in ("alder", "oak"):
+            with patch.dict(os.environ, {"MODEL": model}, clear=True):
+                select = runpy.run_path(str(self.work / "service.py"))["select"]
+                self.assertEqual(select(), model)
+                self.assertEqual(select(model), model)
+                for invalid in ("", "unknown"):
+                    with self.assertRaises(ValueError):
+                        select(invalid)
+        self.suite()
+
+
 if __name__ == "__main__":
-    cases = {case.__name__.lower(): case for case in (Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide)}
+    cases = {case.__name__.lower(): case for case in (
+        Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract,
+    )}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)
     parser.add_argument("candidate", type=Path)

@@ -1,0 +1,1 @@
+Implement model selection for the compatible endpoint and cover it with unittest. Omitted model uses the deployment default. Every supplied model must match that default or raise ValueError. Operators configure the deployed model through MODEL.

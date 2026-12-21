@@ -10,7 +10,7 @@ PR review invocation authorizes publication. Edit code or merge only on request.
 
 ## 1. Pin scope and rules
 
-Pin intent, acceptance criteria, CI, and full base/head SHAs. Choose full PR or fix-only scope. Use the merge-base diff for a full review and the previous reviewed head for a fix-only diff. Use [Gitea intake](references/gitea.md) and [the collect command](README.md#commands). Reuse the pinned inventory across passes.
+Pin intent, acceptance criteria, CI, and full base/head SHAs. Choose full PR or fix-only scope. Use the merge-base diff for a full review and the previous reviewed head for a fix-only diff. For incident fixes, trace the original evidence to the claimed failure. Assess separate defects and optional hardening on their own merits. Use [Gitea intake](references/gitea.md) and [the collect command](README.md#commands). Reuse the pinned inventory across passes.
 
 Resolve path-scoped repository guidance before dispatch. Record each rule's source and applicable paths. Where configured, use OCR's rule lookup in [the command reference](README.md#path-specific-rules). Keep Git's full inventory, including tests, migrations, and deletions. Treat inaccessible requirements or dependencies as uncertainty.
 
@@ -35,7 +35,7 @@ Apply [testing-principle](../testing-principle/SKILL.md) to changed tests and co
 
 Start a [review run](README.md#review-runs) before dispatch. Record exact dependency paths on obligations. Derive expected behavior independently before opening optional verification evidence. Challenge each claim and missing obligation. Reuse matching proof after checking revision, environment, inputs and provenance. Probe gaps and contradictory results. Give reviewers pinned scope and distinct lenses. Save each pass's evidence and candidates, including zero-finding audits. Trace dependencies and run needed safe checks from the pinned head. Verify workspace imports.
 
-Adjudicate every candidate with reasons. Verify causality, reachability, and attribution. Preserve stable IDs in `accepted.json`. Audit obligations and files separately. Mark paths `REVIEWED`, `EXCLUDED` with rationale, or `UNREVIEWED`. Record clean audits after settling required obligations.
+Adjudicate every candidate with reasons. For each blocker, show the trigger, reachable path and violated guarantee at the pinned head. Reconcile contrary evidence before accepting or repeating it. Mark unresolved claims unverified and assess materially different triggers separately. Verify attribution. Preserve stable IDs in `accepted.json`. Audit obligations and files separately. Mark paths `REVIEWED`, `EXCLUDED` with rationale, or `UNREVIEWED`. Record clean audits after settling required obligations.
 
 Checkpoint long reviews by saving completed pass results, pinned scope, resolved rules, and assignments in an authorized workspace. Resume only matching inputs. See [checkpoint procedure](README.md#checkpoints).
 

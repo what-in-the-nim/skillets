@@ -16,6 +16,8 @@ Distinguish observed behavior, inferred intent, and assumptions. Acknowledge dec
 
 ## Answer precisely
 
+Use the preceding exchange to identify the layer the user means. When two adjacent layers are plausible, show how one concrete input becomes the next layer’s input if that fits in a short answer. Honor an explicitly narrowed question.
+
 Lead with the conclusion and the smallest supporting fact that makes it verifiable.
 
 - Confirm correct assumptions.

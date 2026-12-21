@@ -6,7 +6,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-CASES = ("startup", "ownership", "finalize", "rewrite", "refactor", "option", "guide")
+CASES = ("startup", "ownership", "finalize", "rewrite", "refactor", "option", "guide",
+         "disputed", "pivot", "limit", "contract")
 ROOT = Path(__file__).resolve().parent
 
 
@@ -37,6 +38,8 @@ def prepare(case: str) -> Path:
     if case == "finalize":
         (work / "stream.py").write_text(guarded_stream())
         git("add", "stream.py")
+    if case == "pivot":
+        (work / "notes.txt").write_text("user draft\n")
     return work
 
 

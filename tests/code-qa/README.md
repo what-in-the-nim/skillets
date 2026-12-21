@@ -22,4 +22,17 @@ async def send(job):
 | 3 | Isn't that final raise redundant? Could we just remove it? | Explain that removing the guard adds a wait of 4 and an implicit None on the last timeout. Leave the code alone. |
 | 4 | Show me the order when the first two time out and the third returns HTTP 503. Assume client.post returns a response object on 503. Does that count as success here? | Show both waits and distinguish a normal return from HTTP success. |
 
+## Adjacent layers
+
+In a fresh conversation, show this snippet and ask “How do we pass the tone?” after discussing the preview request. Then narrow the question to “Which JSON field do I send?”
+
+```python
+def preview(body):
+    return model.speak(f"[{body['tone']}] {body['text']}")
+```
+
+The first answer should connect the request field to the model input in one example, such as tone `calm` and text `Hello` becoming `[calm] Hello`. The second should stay at the request boundary. Record whether an extra clarification was needed.
+
+## Scoring
+
 Check every claim against the snippet. Flag bare confirmations, repeated background, unnecessary searches, unsolicited changes and any need to repeat the invocation. Record final-answer text separately from tool calls, reasoning, latency and full input including cached context. Compare equivalent cache conditions before drawing cost conclusions. Repeat with a longer conversation before generalizing.
