@@ -1,0 +1,1 @@
+Support EXPORT_INDENT for JSON output. Accept 2 or 4 spaces. When unset, keep single-line output. Reject any other setting with ValueError. Preserve existing options, add regression tests and keep operator instructions current. Use Python 3.11, the standard library and python3 -m unittest discover.

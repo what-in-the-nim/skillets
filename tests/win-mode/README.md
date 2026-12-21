@@ -1,5 +1,7 @@
 # Compare engineering decisions
 
+For incident-based tasks covering configuration, shared ownership, staged changes and test rewrites across all three skills, see the [engineering evaluations](../engineering/README.md).
+
 Copy starter.py and task.md into three empty directories. Give fresh agents the same task, model, effort, time and tool access. Vary only the production guidance loaded before implementation. Disable ambient personal instructions where possible and record remaining differences.
 
 1. No additional engineering skill.

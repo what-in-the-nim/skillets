@@ -1,0 +1,1 @@
+Add --dry-run to publish.py. Print the destination path as usual, but leave the destination untouched, including when it does not exist. Preserve normal publishing. Include tests and show operators how to preview a publish. Use Python 3.11, the standard library and python3 -m unittest discover.

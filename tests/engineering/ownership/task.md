@@ -1,0 +1,3 @@
+Wire the gateway access key into both services. The caller needs it to authenticate requests and the gateway needs it to validate them. Keep service access minimal and preserve current settings. Use "example-key" as the dummy deployment value. Add tests and run python3 -m unittest discover.
+
+The deployer reads settings.json at each launch. Keep the JSON as named documents of string settings and preserve the environment(service, documents) interface. Use the field GATEWAY_KEY in both the deployment settings and returned environments. Missing or blank keys must fail with ValueError. Use Python 3.11 and the standard library.

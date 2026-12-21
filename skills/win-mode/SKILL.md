@@ -11,19 +11,21 @@ Respect the user's requirements, established contracts, language idioms and proj
 
 ## Before editing
 
-1. Trace the requested behavior through real callers to the responsible component. Identify its invariants, dependencies and failure modes. Inspect nearby patterns and existing tools. Look for caller workarounds and repeated patches.
+1. Trace the behavior from supported entry points to the decision owner. Check callers, startup instructions and configuration for paths that differ in inputs, timing, side effects or failure handling. Group paths once they reach the same decision under equivalent conditions. Identify the invariants each path relies on. Inspect nearby patterns, tools, workarounds and repeated patches.
 2. Predict a concrete next change. Use product direction, domain variation, history, difficult dependencies and the cost of separating them later. Handle inherent complexity now. Give likely variation a stable boundary even with one implementation. Leave merely conceivable mechanisms out. See [growth examples](references/examples/design-for-growth.md) when weighing flexibility.
-3. Sketch the caller's simplest correct use. Compose small components with few attributes, dependencies and public operations. Give each decision and its state a natural owner. A high-level workflow should read in domain operations. Investigate classes that are hard to construct or require unrelated setup.
+3. Sketch the caller's simplest correct use. Start with the standard type or framework behavior. Before adding or sharing a custom abstraction, identify the requirement the simpler version misses. Compose small components with few attributes, dependencies and public operations. Give each decision and its state a natural owner. A high-level workflow should read in domain operations. Investigate classes that are hard to construct or require unrelated setup.
 
 ## While implementing
 
-Read the applicable guidance before making the corresponding decisions.
+Use this page and established project patterns for routine work. Open a reference only for a consequential decision or an unresolved question. Start with the closest section and stop once the decision is clear. Consult examples only if the rule leaves a trade-off open.
 
-- For classes, dependencies and file boundaries, use [component design](references/component-design.md). For data, properties, options and domain decisions, use [interfaces and data](references/interfaces-and-data.md).
-- For fixes, migration, duplication and refactoring, use [evolving code](references/evolving-code.md). Resolve design causes within the affected area. Migrate controlled callers and remove obsolete paths once verified.
-- For naming, control flow and documentation, use [readability](references/readability.md). Give public contracts concise docstrings or idiomatic documentation. Comments explain only non-obvious reasons. Preserve manual formatting and unrelated edits.
-- For Python, apply [Python conventions](references/languages/python.md). For tests and verification, use testing-principle when available, including for test documentation.
-- For validation, exceptions and logs, use [error handling](references/error-handling.md). Treat typed internal inputs as established contracts. Add runtime type rejection only at a demonstrated boundary or to protect a specific invariant. Never use assert in production. For resources, state transitions or concurrent work, use [lifecycle and concurrency](references/lifecycle-and-concurrency.md). For repeated or costly operations, check [performance](references/performance.md).
+- For unclear component boundaries or dependency ownership, see [component design](references/component-design.md). For shared configuration, data contracts or conflicting domain rules, see [interfaces and data](references/interfaces-and-data.md).
+- Resolve design causes within the affected area. Migrate controlled callers and remove obsolete paths once verified. For migration risks or competing abstractions see [evolving code](references/evolving-code.md).
+- For naming and control flow, see [readability](references/readability.md). Document public contracts concisely. Comments explain only non-obvious reasons. Preserve manual formatting and unrelated edits.
+- Before editing project docs, identify what readers must know or do differently. If that changes, update the smallest relevant passage in the existing source of truth. Check its fit in the surrounding document. For placement or scope decisions see [project documentation](references/readability.md#project-documentation).
+- Type Python signatures and follow local idioms. For unclear typing or documentation choices see [Python conventions](references/languages/python.md). For tests and verification use testing-principle when available.
+- Preserve parser errors for malformed settings and use defaults for missing values. Trust typed internal inputs. Add runtime type rejection only at a demonstrated boundary or to protect a specific invariant. Never use assert in production. For recovery, validation boundaries or sensitive logs see [error handling](references/error-handling.md).
+- For resource ownership, transitions or concurrent work, consult [lifecycle and concurrency](references/lifecycle-and-concurrency.md). For costly operations see [performance](references/performance.md).
 
 ## Before finishing
 

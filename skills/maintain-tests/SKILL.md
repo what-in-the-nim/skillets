@@ -5,7 +5,7 @@ description: Audit or improve an existing test suite for missing or ineffective 
 
 # Maintain tests
 
-Run only when explicitly requested. Use [testing-principle](../testing-principle/SKILL.md) for shared decisions about guarantees, boundaries, regression inputs, verification techniques, and acceptable trade-offs. Keep ordinary feature testing and PR review in their own workflows.
+Run only when explicitly requested. Use [testing-principle](../testing-principle/SKILL.md) for shared verification rules. Reuse guidance already in context. Open deeper references for specific findings that need investigation. Keep ordinary feature testing and PR review in their own workflows.
 
 ## Choose the scope
 
@@ -22,8 +22,8 @@ Honor explicit constraints. Default to an audit of the current project's suite w
 
 - Read project instructions, runner configuration and CI commands. Identify the revision, local differences, environment, assets, services and test profiles. Check what actually runs. Distinguish configured jobs from observed results.
 - Keep audit outputs, caches and experiments in temporary storage. Use an isolated copy if collection or execution could alter the checkout. Avoid live providers and shared mutable resources by default.
-- Establish a baseline appropriate to the question. Record selection, outcomes, omissions, resource measurements and existing failures. Diagnose collection and environment problems separately. Continue independent checks when blocked.
-- Use the [audit guide](references/audit.md) to follow the evidence. For broad audits inventory the suite first, then sample high-impact paths, recent regressions and costly or unreliable clusters. State what was sampled and what remains unexamined.
+- Establish a baseline appropriate to the question. Record selection, outcomes, omissions, relevant measurements and existing failures. Apply [baseline isolation](../testing-principle/references/test-boundaries.md#isolate-the-candidate) when local changes affect the evidence. Diagnose collection and environment problems separately. Continue independent checks when blocked.
+- For focused work use the relevant rows of the [audit guide](references/audit.md). For broad audits inventory the suite and screen every area before deepening selected findings. Sample high-impact paths, recent regressions and costly or unreliable clusters unless exhaustive coverage was requested. Distinguish the scope inventoried from the behavior examined.
 - For each suspect check, identify the guarantee, a plausible fault and its observable consequence. Inspect neighboring checks and CI selection before claiming a suite gap. Separate demonstrated failures from hypotheses.
 
 ## 2. Plan
@@ -39,6 +39,8 @@ Work one change at a time. Reproduce the issue first. Prefer repairing the exist
 Before consolidating or deleting tests, map each distinct historical input, assertion, boundary and required execution profile to surviving evidence. Demonstrate that representative faults are still detected. Keep uncertain cases. Obtain explicit approval or cite authorizing project policy before weakening evidence or delaying required detection. Continue independent safe work.
 
 ## 4. Verify and report
+
+Revisit every finding selected for repair. Repeat its original comparison on the combined candidate and confirm the intended result and preserved guarantees. Mark each finding verified, unresolved or blocked with the evidence or missing prerequisite. Keep test effectiveness separate from whether the product passes.
 
 Repeat the baseline under comparable conditions. Check discovery, outcomes, representative failures and isolation. Run broader affected suites and required checks. Investigate unexpected changes in selection or results. Rework or undo only your own unsuccessful edits.
 

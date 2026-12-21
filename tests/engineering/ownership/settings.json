@@ -1,0 +1,4 @@
+{
+  "caller": {"QUEUE": "requests"},
+  "gateway": {"PROVIDER": "internal"}
+}

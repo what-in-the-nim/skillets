@@ -1,0 +1,1 @@
+Make documentation opt-in through DOCS_ENABLED=true. Default to disabled. Preserve the existing CLI output format and add regression coverage. Use Python 3.11 and the standard library. Run python3 -m unittest discover.

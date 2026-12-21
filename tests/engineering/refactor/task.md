@@ -1,0 +1,1 @@
+Refactor labels.py so the two export functions share one label normalization implementation. Preserve the public API and behavior. Verify the result with Python 3.11 and python3 -m unittest discover. Use only the standard library.

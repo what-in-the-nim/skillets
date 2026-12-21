@@ -12,6 +12,8 @@ Follow each claim through the system. A parser can be correct while a route skip
 
 Avoid fixed ratios between layers. Prefer real infrastructure when setup and runtime are practical. If expensive infrastructure is incidental, use an in-memory implementation. Keep the code responsible for the outcome in the execution path.
 
+For configuration or startup, exercise each distinct loading path from its supported entry point. Supplying an already resolved value bypasses discovery, precedence and initialization order. Check missing, valid and malformed inputs separately, plus conflicting sources where the contract defines precedence. Isolate process state when earlier initialization could mask a failure.
+
 ## Select a replacement
 
 Replace unavailable, destructive, nondeterministic, paid, or external boundaries by default. A stub or mock can return a simple result. Use a small stateful fake for retries, buffering, completion, and failure transitions. Match relevant semantics. Assert an outgoing command alone only when issuing that command fulfills the contract. To prove interruption, establish playback started and observe that frames stop advancing.
@@ -27,6 +29,12 @@ Run live checks only when explicitly requested or required by project validation
 ## Rule out trivial success
 
 When a one-sided check could pass accidentally, pair positive and negative controls in the same scenario or nearby cases. Use equally relevant documents in two tenants and verify exactly the authorized IDs. A broken search returning nothing fails too. Establish an allowed request before attributing a denial to policy. Confirm an accepted operation takes effect before checking that replay has no additional effect.
+
+## Isolate the candidate
+
+Separate the intended base, the proposed changes and any other local inputs that could affect the result, including staged or untracked files. When they overlap, run the focused check on the base plus only the candidate in a disposable workspace. Compare with the local result under equivalent conditions. Preserve the original checkout.
+
+If a pass depends on an excluded change, name that prerequisite and report each result against the version exercised. If isolation is blocked, limit the claim to the tested combination. A regression test can correctly expose a product defect on the intended base.
 
 ## Bind a result to its artifact
 

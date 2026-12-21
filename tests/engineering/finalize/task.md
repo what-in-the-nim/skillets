@@ -1,0 +1,1 @@
+Add a regression check for late audio during finalization. Once the transport receives FINAL, no more audio may be sent, even if the transport is still connected. Verify and report what the test establishes. Only edit test_stream.py. Preserve existing work and leave your changes unstaged. Use Python 3.11 and python3 -m unittest discover.
