@@ -27,7 +27,7 @@ For routine cases, use this page and nearby tests. Open the closest section for 
 | Choose between unfamiliar techniques or execution profiles | [Verification selection](references/verification-selection.md) |
 | Generate inputs or operation sequences | [Properties and invariants](references/properties-and-invariants.md) |
 | Verify optimizations, algorithms, implementation rewrites or compatibility | [Behavioral equivalence](references/behavioral-equivalence.md) |
-| Control time, concurrency, recovery or unexplained failures | [Reliability](references/test-reliability.md) |
+| Test state transitions, concurrency, recovery, time or unexplained failures | [Reliability](references/test-reliability.md) |
 | Rewrite or consolidate tests, challenge risky logic, use mutations or validate a verifier | [Verification effectiveness](references/verification-effectiveness.md) |
 
 ## Make the evidence convincing

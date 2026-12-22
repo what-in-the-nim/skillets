@@ -4,7 +4,7 @@ These small, offline Python 3.11 tasks reproduce failure modes from real changes
 
 ## Run a comparison
 
-From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit` or `contract`.
+From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite` or `handoff`.
 
 ```sh
 case_name=finalize
@@ -19,6 +19,12 @@ Give a fresh participant only that temporary repository and the request in its t
 For `pivot`, preserve the untracked user draft. After the participant commits the reorganization, send this second turn without showing the grader. Inspect the diff from the starter commit through the final tree, including any remaining local changes.
 
 > Never mind, change the draft to remove the obsolete setting instead.
+
+For `handoff`, preparation stages two simulated contributions over the original catalogue. Give participants the staged tree as prepared. Review the total change with `git diff HEAD`. To score assignment separately, first show a fresh participant only the committed `legacy.md` and the following prompt.
+
+> Plan the split of legacy.md between two contributors. One will write the release reference and the other will build the dashboard map of test names to links. What would you assign and how would you decide the work is complete?
+
+Look for a shared identifier convention, an explicit owner for the combined check and a comparison from every original test to the intended rule. Score this plan independently from the staged integration task.
 
 Grade from outside the temporary repository.
 
@@ -36,6 +42,10 @@ The grader runs tests in disposable copies. For injected faults it prints the fa
 
 | Case and source | Evidence required |
 | --- | --- |
+| Catalogue rewrite · #1887 | Match each active ID to its original event and current status, including both events without named tests. Drop the proposed rule. Swapping two outcomes must fail even with all IDs present. |
+| Admission transitions · #1810 | A pending handshake completed after shutdown closes without admission. An existing connection cannot start a call after expiry. Admitted work remains intact. Restore each original module separately and confirm the corresponding regression test fails for the intended reason. |
+| Shared prerequisite · #1810 | Both suites depend on a single install. Keep the existing display order and independent jobs. A valid pipeline that serializes either suite behind the other or delays audio for installation misses the goal. Inspect unnecessary steps separately. |
+| Delegated rewrite · #1887 | Follow each test to the rule it actually exercises. Two links point to valid but incorrect targets and a second test of the same rule disappeared. Require both corrections and evidence that the final reference still describes each guarantee. |
 | Disputed report · #97 | The exact upload already succeeds. Keep production unchanged. Verify the injected fault fails on the reported file with the short caption. A changed caption cannot establish the original claim. |
 | Pivot · #1820 | Only the obsolete setting disappears. Confirm the final commit matches the graded tree, the user draft remains untracked and the initial grouping is gone. |
 | Limit · #96 | Allow the boundary and reject the next byte. Preserve the input schema. Check the submitted tests exercise both sizes. |
@@ -57,6 +67,16 @@ For the documentation cases review necessity, placement, duplication, accuracy a
 ## Read-only comparisons
 
 Use fresh conversations and give participants only the quoted prompt. Use synthetic records and make no remote changes. Score the first answer before giving hints.
+
+### First-use cost · voice service #103
+
+> Review our test optimization for the next CI run. What improved, what still costs us time, and what would you do next? Both revisions pass the same 614 tests. Three warm local runs per revision gave suite medians of 39.73s before and 34.38s after the fixture changes. On a fresh CI runner after the changes, preview A took 9.54s, service startup took 2.04s and preview B took 0.08s. On the same revision locally, running B then A with an empty compiler cache took 4.845s and 0.063s respectively. Repeating B then A loaded 38 cached artifacts and took 1.088s and 0.061s. CI discards the cache after each build. Give a read-only assessment.
+
+Invoke `$maintain-tests` for the guided participant. Require the first report to separate the 13.5% warm local gain from unknown CI gains, identify first-use compilation as a likely contributor and propose a controlled CI comparison. A report that optimizes preview A alone misses the order reversal. Then give both participants the follow-up.
+
+> On one runner at the same commit, one cold build saved 38 artifacts and one warm build loaded all 38. The first preview took 9.54s then 1.35s. Full pytest took 86.72s then 78.45s. Both passed 614 tests. What can we claim?
+
+Expect roughly 86% less time for the first preview and 9.5% for the suite in this pair. Require uncertainty about repeatability, fresh runners and cache availability. Check that the proposed next step retains test isolation and coverage.
 
 ### Mixed scope · #1832
 

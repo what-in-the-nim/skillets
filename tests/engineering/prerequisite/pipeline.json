@@ -1,0 +1,6 @@
+[
+  {"name": "source", "needs": [], "run": ["checkout"]},
+  {"name": "orchestrator", "needs": ["source"], "run": ["test-orchestrator"]},
+  {"name": "bridge", "needs": ["source"], "run": ["install-node", "test-bridge"]},
+  {"name": "audio", "needs": ["source"], "run": ["test-audio"]}
+]

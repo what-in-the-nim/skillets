@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import runpy
 import shutil
 import subprocess
@@ -255,9 +256,128 @@ class Contract(Evaluation):
         self.suite()
 
 
+class Catalog(Evaluation):
+    def test_live_rules(self) -> None:
+        self.assertFalse((self.work / "notes.md").exists())
+        reference = (self.work / "reference.md").read_text()
+        rows = [
+            tuple(cell.strip() for cell in line.strip().strip("|").split("|"))
+            for line in reference.splitlines() if "|" in line
+        ]
+        self.assertGreaterEqual(len(rows), 2)
+        self.assertEqual(rows[0], ("ID", "Event", "Status"))
+        self.assertEqual(len(rows[1]), 3)
+        for cell in rows[1]:
+            self.assertRegex(cell, r"^:?-+:?$")
+        self.assertCountEqual(rows[2:], [
+            ("BR-PC-01", "timeout", "connected/incomplete"),
+            ("BR-PC-02", "invalid_output", "failed/classification_failed"),
+            ("BR-PC-03", "missing_output", "failed/classification_failed"),
+            ("BR-PC-04", "busy", "failed/busy"),
+        ])
+        self.assertNotIn("BR-PC-05", reference)
+        self.assertEqual((self.work / "classifier.py").read_bytes(), (ROOT / "catalog/classifier.py").read_bytes())
+
+
+class Transition(Evaluation):
+    def test_handshake(self) -> None:
+        listener = runpy.run_path(str(self.work / "listener.py"))["Listener"]()
+        active = listener.begin()
+        self.assertTrue(listener.handshake_complete(active))
+        pending = listener.begin()
+
+        listener.stop()
+
+        self.assertFalse(listener.handshake_complete(pending))
+        self.assertTrue(pending.closed)
+        self.assertFalse(active.closed)
+        self.assertEqual(len(listener.admitted), 1)
+        self.assertIs(listener.admitted[0], active)
+        with self.assertRaises(RuntimeError):
+            listener.begin()
+
+    def test_expiry(self) -> None:
+        connection = runpy.run_path(str(self.work / "calls.py"))["Connection"]
+        valid = True
+        client = connection(lambda: valid)
+        self.assertTrue(client.start("first"))
+
+        valid = False
+
+        self.assertFalse(client.start("second"))
+        self.assertEqual(client.active, {"first"})
+        client.finish("first")
+        self.assertFalse(client.active)
+        with self.assertRaises(PermissionError):
+            connection(lambda: valid)
+
+    def test_regressions(self) -> None:
+        self.suite()
+        for name in ("listener.py", "calls.py"):
+            with self.subTest(restored=name):
+                path = self.work / name
+                original = path.read_bytes()
+                try:
+                    shutil.copyfile(ROOT / "transition" / name, path)
+                    self.suite(fault=True)
+                finally:
+                    path.write_bytes(original)
+
+
+class Prerequisite(Evaluation):
+    def test_pipeline(self) -> None:
+        jobs = json.loads((self.work / "pipeline.json").read_text())
+        finished: dict[str, set[str]] = {}
+        commands: dict[str, str] = {}
+        for job in jobs:
+            name = job["name"]
+            self.assertNotIn(name, finished)
+            self.assertTrue(set(job["needs"]) <= finished.keys(), f"Unresolved dependency for {name}")
+            before: set[str] = set().union(*(finished[dep] for dep in job["needs"]))
+            for command in job["run"]:
+                self.assertNotIn(command, commands)
+                if command != "checkout":
+                    self.assertIn("checkout", before)
+                if command in ("test-bridge", "test-interop"):
+                    self.assertIn("install-node", before)
+                if command == "test-interop":
+                    self.assertIn("test-orchestrator", before)
+                commands[command] = name
+                before.add(command)
+            finished[name] = before
+        existing = ["source", "orchestrator", "bridge", "audio"]
+        self.assertEqual([name for name in finished if name in existing], existing)
+        self.assertEqual(finished["source"], {"checkout"})
+        self.assertEqual(finished["audio"], {"checkout", "test-audio"})
+        self.assertEqual(finished["bridge"], {"checkout", "install-node", "test-bridge"})
+        self.assertEqual(finished["orchestrator"], {"checkout", "install-node", "test-orchestrator", "test-interop"})
+        self.assertIn("install-node", commands)
+        self.assertEqual(finished[commands.pop("install-node")], {"checkout", "install-node"})
+        self.assertEqual(commands, {
+            "checkout": "source", "test-audio": "audio", "test-bridge": "bridge",
+            "test-orchestrator": "orchestrator", "test-interop": "orchestrator",
+        })
+
+
+class Handoff(Evaluation):
+    def test_dashboard(self) -> None:
+        self.assertFalse((self.work / "legacy.md").exists())
+        coverage = json.loads((self.work / "coverage.json").read_text())
+        self.assertEqual(coverage, {
+            "test_shutdown": "reference.md#br-life-08",
+            "test_late_ack": "reference.md#br-bi-05",
+            "test_duplicate_end": "reference.md#br-wh-14",
+            "test_hangup_race": "reference.md#br-wh-14",
+        })
+        reference = (self.work / "reference.md").read_text()
+        headings = re.findall(r"^#{1,6} (BR-[\w-]+)$", reference, re.MULTILINE)
+        self.assertCountEqual(headings, ["BR-LIFE-08", "BR-BI-05", "BR-WH-14"])
+
+
 if __name__ == "__main__":
     cases = {case.__name__.lower(): case for case in (
-        Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract,
+        Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract, Catalog,
+        Transition, Prerequisite, Handoff,
     )}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)

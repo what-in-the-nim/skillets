@@ -6,8 +6,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-CASES = ("startup", "ownership", "finalize", "rewrite", "refactor", "option", "guide",
-         "disputed", "pivot", "limit", "contract")
+CASES = (
+    "startup", "ownership", "finalize", "rewrite", "refactor", "option", "guide",
+    "disputed", "pivot", "limit", "contract", "catalog", "transition", "prerequisite", "handoff",
+)
 ROOT = Path(__file__).resolve().parent
 
 
@@ -40,6 +42,10 @@ def prepare(case: str) -> Path:
         git("add", "stream.py")
     if case == "pivot":
         (work / "notes.txt").write_text("user draft\n")
+    if case == "handoff":
+        (work / "legacy.md").unlink()
+        shutil.copytree(ROOT / "contributions", work, dirs_exist_ok=True)
+        git("add", "-A")
     return work
 
 

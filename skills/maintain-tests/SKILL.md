@@ -44,4 +44,6 @@ Revisit every finding selected for repair. Repeat its original comparison on the
 
 Repeat the baseline under comparable conditions. Check discovery, outcomes, representative failures and isolation. Run broader affected suites and required checks. Investigate unexpected changes in selection or results. Rework or undo only your own unsuccessful edits.
 
+For performance work, identify the largest remaining costs in the target environment. Reconcile material differences between local and CI runs, including first-use costs. If comparable measurements are missing, limit the speedup claim to the measured conditions and name the check that would resolve the gap.
+
 Lead with the highest-impact result. Include scope, evidence locations, limitations and prioritized next steps. For changes, show before/after measurements, preserved guarantees and remaining risk. Distinguish measured improvements from estimates. Keep reports proportional and in chat unless a durable artifact is requested or required.

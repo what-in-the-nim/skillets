@@ -6,4 +6,6 @@ Make constructed objects usable. Use a scoped resource manager or factory for fa
 
 For each task identify the supervisor, termination condition, failure propagation and who cancels and awaits it. Group tasks with shared lifetimes and failure policy. Plan how siblings finish when one returns normally. Give independent tasks explicit supervision.
 
-Prevent new work during shutdown. Exercise repeated and concurrent cleanup, failed release, cancellation and work still using a resource. Ensure remaining cleanup runs and failures remain observable. Define what callers see after failure. Prefer single ownership or immutable snapshots. Synchronize the invariant across check and transition where necessary. Check for deadlock before awaiting work that needs the same lock.
+When a transition changes which operations are allowed, distinguish admitted work, pending requests and new requests through existing handles. Decide which permissions survive and where to recheck the others before committing a side effect. Prefer single ownership or immutable snapshots. Synchronize the invariant across check and transition where necessary. Check for deadlock before awaiting work that needs the same lock.
+
+Prevent new work during shutdown. Exercise repeated and concurrent cleanup, failed release, cancellation and work still using a resource. Ensure remaining cleanup runs and failures remain observable. Define what callers see after failure.

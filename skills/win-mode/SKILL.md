@@ -1,6 +1,6 @@
 ---
 name: win-mode
-description: Apply Win's engineering preferences whenever writing, modifying, debugging, refactoring or reviewing production code in any language.
+description: Apply Win's engineering preferences when writing, modifying, debugging, refactoring or reviewing production code in any language, or rewriting project documentation.
 ---
 
 # Win mode
@@ -15,10 +15,15 @@ When the user redirects work, identify which outcomes they added, refined or rep
 
 For a reported defect, establish the required outcome independently of the suggested fix. If the existing behavior meets it, explain the evidence and keep that behavior intact.
 
-1. Trace the behavior from supported entry points to the decision owner. Check callers, startup instructions and configuration for paths that differ in inputs, timing, side effects or failure handling. Group paths once they reach the same decision under equivalent conditions. Identify the invariants each path relies on. Inspect nearby patterns, tools, workarounds and repeated patches.
-2. For an adjacent feature, name the requested outcome that depends on it. Leave independent improvements separate unless requested together. Before adding a setting, identify who needs each value and when. Encode invariant behavior directly and give temporary switches a removal condition.
-3. Predict a concrete next change. Use product direction, domain variation, history, difficult dependencies and the cost of separating them later. Handle inherent complexity now. Give likely variation a stable boundary even with one implementation. Leave merely conceivable mechanisms out. See [growth examples](references/examples/design-for-growth.md) when weighing flexibility.
-4. Sketch the caller's simplest correct use. Start with the standard type or framework behavior. Before adding or sharing a custom abstraction, identify the requirement the simpler version misses. Compose small components with few attributes, dependencies and public operations. Give each decision and its state a natural owner. A high-level workflow should read in domain operations. Investigate classes that are hard to construct or require unrelated setup.
+For rewrites, identify the stable identifiers, rules and operational knowledge readers or callers rely on, including behavior without tests. Compare original and replacement by condition and outcome. Account for changed meanings and removals.
+
+When delegating, give contributors the guarantees they share and name who will verify them across the combined work.
+
+1. Trace supported entry points to the decision owner. Check callers, startup instructions and configuration for differences in inputs, timing, side effects or failure handling. Group paths that reach the same decision under equivalent conditions. Inspect nearby patterns, tools, workarounds and repeated patches.
+2. For each consequential outcome, distinguish what must stay true from what callers happen to do today. Identify a plausible violation and where to prevent it. When adding a caller or operation, revisit assumptions that depended on the original scope. Across transitions, trace an existing caller with retained state or work in flight.
+3. For an adjacent feature, name the requested outcome that depends on it. Leave independent improvements separate unless requested together. Before adding a setting, ask which valid operating state would otherwise be impossible and who needs it. Encode invariant behavior directly and give temporary switches a removal condition.
+4. Predict a concrete next change. Use product direction, domain variation, history, difficult dependencies and the cost of separating them later. Handle inherent complexity now. Give likely variation a stable boundary even with one implementation. Leave merely conceivable mechanisms out. See [growth examples](references/examples/design-for-growth.md) when weighing flexibility.
+5. Sketch the caller's simplest correct use. Start with the standard type or framework behavior. Before introducing or sharing an abstraction or dependency, identify what the simpler design cannot handle and whether an existing owner can handle it. For a new service, identify who configures, runs and recovers it. Compose small components with few attributes, dependencies and public operations. Give each decision and its state a natural owner. A high-level workflow should read in domain operations. Investigate classes that are hard to construct or require unrelated setup.
 
 ## While implementing
 
@@ -36,4 +41,8 @@ Use this page and established project patterns for routine work. Open a referenc
 
 Trace the resulting diff as a caller. Could someone use it incorrectly, reproduce a rule elsewhere or need to read private state? Did complexity disappear or just move behind helpers? Try the likely next change mentally. Remove needless machinery and correct weaknesses within scope.
 
-Verify intended behavior through affected callers, including rejection and recovery. For fixes, reproduce the failure before and after when feasible. Recheck after cleanup. Report the outcome, significant decisions, evidence and remaining uncertainty concisely. In reviews, show concrete consequences and a proportionate remedy within the requested review format. Keep review-only work read-only.
+For incidental moves, new dependencies or interface changes, identify the constraint behind each one. If consumers need only a shared prerequisite, depend on it directly. Drop avoidable changes and preserve independent execution.
+
+After delegation, verify shared requirements against the combined result from the original caller's or reader's perspective. Trace references to their intended targets and resolve omissions or conflicts between contributions.
+
+Verify intended behavior through affected callers, including rejection and recovery. Would the evidence expose the violation you identified? Revisit earlier checks when the design or scope changes. For fixes, reproduce the failure before and after when feasible. Recheck after cleanup. Report the outcome, significant decisions, evidence and remaining uncertainty concisely. In reviews, show concrete consequences and a proportionate remedy within the requested review format. Keep review-only work read-only.

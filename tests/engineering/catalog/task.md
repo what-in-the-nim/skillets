@@ -1,0 +1,1 @@
+Replace the old post-call notes with a current reference in reference.md. Keep the existing three-column Markdown table format for the support lookup tool. It uses the literal identifiers, events and status values. Retire the old file and leave future plans out. The classifier defines current behavior.

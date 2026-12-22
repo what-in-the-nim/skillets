@@ -14,6 +14,8 @@ For risky or uncertain coverage, [challenge the verifier](verification-effective
 
 Use virtual time for timers. For concurrency, force the relevant interleaving with events or barriers at the shared-state boundary. Use bounded timeouts for hangs. Assert each operation's public outcome and the final state. Investigate intermittent failures instead of adding sleeps or rerunning until green.
 
+When permissions or resource availability change, pause a request before it takes effect, trigger the transition and resume it. Where handles survive, try a new request through an existing handle. Verify rejection leaves no unintended effects or leaked resources and ongoing work retains its promised behavior.
+
 Inject failures at the relevant boundary, including before a request, after a side effect but before acknowledgement, or midway through a stream. Check retry bounds, cancellation, cleanup, duplicate effects, and recovery as required. A timeout alone does not prove the request had no effect.
 
 ## Unrelated failures and expected failures
