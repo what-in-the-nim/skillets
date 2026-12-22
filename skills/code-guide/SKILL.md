@@ -25,7 +25,8 @@ Use this progression flexibly. Deliver one continuous explanation without a fixe
 
 Aim for a 1–3 minute read, up to five for complex designs. Keep critical conditions even if they take longer. Use plain English, short sentences, and consistent terms.
 
-- Prefer a visual when it saves prose. Use boxes for architecture, sequences for messages, states for lifecycles, flows for decisions, timelines for concurrency, before and after for data, tables for trade-offs, and worked examples for algorithms. Evolve the same visual while it helps. Let it speak for itself.
+- Prefer a visual when it saves prose. When Mermaid fits, use a fenced `mermaid` block with `sequenceDiagram` for calls and messages, `flowchart` for decisions and component relationships, or `stateDiagram-v2` for lifecycles. Use prose or a plain-text sketch whenever it conveys the idea more clearly, such as a timeline with precisely aligned events, or when Mermaid cannot render. Show only the details that matter to the example.
+- For data changes, show before and after. Use tables for trade-offs and worked examples for algorithms. Evolve the same visual while it helps. Let it speak for itself.
 - For simple ideas, show only the interface if code helps. For complex ones, start with simplified logic. Label sketches and preserve the behavior under discussion. Show short actual excerpts only when they clarify something the sketch misses.
 - Map concepts to real names in context. For distributed logic, put those names in the diagram. Link names to source when possible. The explanation must stand alone without opening files.
 - Stop when the reader can reason through the solution and evaluate a change. Leave secondary details for follow-up. Offer up to three specific questions only when useful.
@@ -36,9 +37,15 @@ How can we show search results for the latest input? Start by displaying each re
 
 **What if the first search is slower?**
 
-```text
-Time →     type "ca"    type "cat"    "cat" returns    "ca" returns
-Screen                                  cat results      ca results ✗
+```mermaid
+sequenceDiagram
+    participant UI as Search box
+    participant API as Search API
+    UI->>API: Search for "ca"
+    UI->>API: Search for "cat"
+    API-->>UI: Results for "cat"
+    API-->>UI: Results for "ca"
+    Note over UI: Stale results replace "cat"
 ```
 
 The last reply can belong to an older search. Give each search a number.
