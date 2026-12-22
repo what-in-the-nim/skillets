@@ -11,6 +11,7 @@ Personal, reusable skills for agentic coding.
 - [`maintain-tests`](skills/maintain-tests/SKILL.md) — audit suite health with `$maintain-tests orchestrator` or apply and verify cost reductions with `$maintain-tests optimize orchestrator`.
 - [`pytest-skill`](skills/pytest-skill/SKILL.md) — pytest examples and reference material for fixtures, parametrization, markers, mocking, and configuration.
 - [`gitea`](skills/gitea/SKILL.md) — model-invoked Gitea operations through the `tea` CLI.
+- [`drone`](skills/drone/SKILL.md) — Drone CI build inspection, failed-step evidence collection, and verification for the requested commit.
 - [`systematic-pr-review`](skills/systematic-pr-review/SKILL.md) — user-invoked PR and branch review with evidence tracking and fix verification. Invoke as `$systematic-pr-review 123` for PR 123.
 - [`skill-improvement`](skills/skill-improvement/SKILL.md) — user-invoked skill to record real runs, compare friction and cost, and refine the skill with a follow-up check.
 - [`quick-refactor`](skills/quick-refactor/SKILL.md) — Sol proposes three choices; the user selects before detailed redesign. Python generates HTML with content-selected visualizations.
