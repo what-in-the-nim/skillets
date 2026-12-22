@@ -9,21 +9,27 @@ Brief an experienced engineer who is new to this design. Help them solve the gen
 
 ## Prepare silently
 
-Trace the relevant source, tests, configuration, and diff. Identify what the reader must understand first, which constraints explain the complexity, and the shortest route to the real design. Separate observed behavior from inferred intent. A teaching sequence is not evidence of development history.
+Trace the relevant source, tests, configuration, and diff. If work is changing concurrently, check which revision the question concerns. Identify what the reader must understand first and which constraints explain the complexity. Separate observed behavior from inferred intent. A teaching sequence is not evidence of development history.
 
-## Build the explanation
+## Match the question
+
+For a factual follow-up, answer directly with one example or caveat if useful. If a term could refer to different things, briefly pair each meaning with its owner and an example before going deeper.
+
+For a design challenge, distinguish the required outcome from the implementation choice. Check the deciding constraint against the actual system, compare alternatives on that basis and explain your recommendation. Reuse context the reader already has.
+
+## Build a walkthrough
 
 1. Start with the general problem and one concrete example. What outcome matters?
 2. Show the simplest plausible solution. For a change, start from the previous behavior when it helps.
 3. Expose one weakness with a real edge case. Ask the natural next question and answer it immediately. Show the consequence, then introduce just enough machinery to address it. Explain the idea before naming it.
 4. Repeat until the reader can recognize the current design. Skip invented complications. If a weakness remains, say so. For a diff or PR, show what changed for the caller and what relevant tests establish or leave uncertain.
-5. When a choice matters, compare alternatives against the same constraint. Explain what would break if a mechanism disappeared and what any replacement must preserve.
+5. When a choice matters, compare alternatives against the same requirement. Explain what would break if a mechanism disappeared and what any replacement must preserve.
 
 Use this progression flexibly. Deliver one continuous explanation without a fixed set of headings, pauses for confirmation, or a compulsory recap.
 
 ## Spend words where they help
 
-Aim for a 1–3 minute read, up to five for complex designs. Keep critical conditions even if they take longer. Use plain English, short sentences, and consistent terms.
+Aim for a 1–3 minute walkthrough, up to five for complex designs. Keep critical conditions even if they take longer. Use plain English, short sentences, and consistent terms.
 
 - Prefer a visual when it saves prose. When Mermaid fits, use a fenced `mermaid` block with `sequenceDiagram` for calls and messages, `flowchart` for decisions and component relationships, or `stateDiagram-v2` for lifecycles. Use prose or a plain-text sketch whenever it conveys the idea more clearly, such as a timeline with precisely aligned events, or when Mermaid cannot render. Show only the details that matter to the example.
 - For data changes, show before and after. Use tables for trade-offs and worked examples for algorithms. Evolve the same visual while it helps. Let it speak for itself.

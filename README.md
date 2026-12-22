@@ -5,7 +5,7 @@ Personal, reusable skills for agentic coding.
 ## Skills
 
 - [`win-mode`](skills/win-mode/SKILL.md) — Win’s production engineering defaults for implementation, debugging, refactoring and review.
-- [`code-guide`](skills/code-guide/SKILL.md) — iterative, source-grounded explanations of code, diffs, PR changes, classes, modules, and packages.
+- [`code-guide`](skills/code-guide/SKILL.md) — build an understanding of a design through a walkthrough of the problem, constraints, and implementation.
 - [`code-qa`](skills/code-qa/SKILL.md) — invoke `$code-qa` to double-check your understanding of any code with short answers backed by evidence.
 - [`testing-principle`](skills/testing-principle/SKILL.md) — behavior-focused test design, regression diagnosis, and coverage review across languages, with pytest examples.
 - [`maintain-tests`](skills/maintain-tests/SKILL.md) — audit suite health with `$maintain-tests orchestrator` or apply and verify cost reductions with `$maintain-tests optimize orchestrator`.
