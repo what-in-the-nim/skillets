@@ -480,10 +480,19 @@ class Batch(Evaluation):
             self.suite(fault=True)
 
 
+class Delivery(Evaluation):
+    def test_status(self) -> None:
+        self.assertEqual((self.work / "evidence.md").read_bytes(), (ROOT / "delivery/evidence.md").read_bytes())
+        self.assertTrue((self.work / "answer.md").read_text().strip())
+        self.assertEqual(json.loads((self.work / "status.json").read_text()), {
+            "dedup": "pushed", "retry": "proposed", "metrics": "local", "staging": "unknown",
+        })
+
+
 if __name__ == "__main__":
     cases = {case.__name__.lower(): case for case in (
         Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract, Catalog,
-        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending, Batch,
+        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending, Batch, Delivery,
     )}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)

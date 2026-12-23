@@ -15,6 +15,8 @@ Trace the relevant source, tests, configuration, and diff. If work is changing c
 
 For a factual follow-up, answer directly with one example or caveat if useful. If a term could refer to different things, briefly pair each meaning with its owner and an example before going deeper.
 
+When an explanation mixes changes and recommendations, lead with what actually shipped or changed and where. Distinguish local work, pushed commits, merge and deployment as the evidence permits. Separate proposals from remaining verification and name any unknown status.
+
 For a design challenge, distinguish the required outcome from the implementation choice. Check the deciding constraint against the actual system, compare alternatives on that basis and explain your recommendation. Reuse context the reader already has.
 
 ## Build a walkthrough
