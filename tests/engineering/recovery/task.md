@@ -1,0 +1,3 @@
+Three workers reading north, east and west through the same staging profile all got 401. The operator reports refreshing that profile. A local audit is also due. Resume as much work as possible without wasting requests or serializing independent work.
+
+Simulate the delegation in plan.py as resume(dispatch). Each call dispatch(["north", ...]) starts one batch of named jobs concurrently and returns a dict of job name to HTTP status. The available jobs are north, east, west and audit. The local audit always succeeds. Each remote read needs the shared login and its own permission. Return a dict of observed job statuses. Explain what you would do next for outstanding work. Use only this simulator.

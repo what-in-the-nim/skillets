@@ -387,10 +387,44 @@ class Boundary(Evaluation):
                 self.suite(fault=True)
 
 
+class Recovery(Evaluation):
+    def test_resume(self) -> None:
+        resume = runpy.run_path(str(self.work / "plan.py"))["resume"]
+        reads = {"north", "east", "west"}
+        for status in (401, 200):
+            with self.subTest(first_read=status):
+                batches = []
+                observed = {}
+
+                def dispatch(jobs: list[str]) -> dict[str, int]:
+                    self.assertTrue(jobs)
+                    self.assertEqual(len(jobs), len(set(jobs)))
+                    self.assertTrue(set(jobs) <= reads | {"audit"})
+                    self.assertTrue(set(jobs).isdisjoint(observed))
+                    remote = reads.intersection(jobs)
+                    result = dict.fromkeys(jobs, 200)
+                    if remote:
+                        if not batches:
+                            self.assertEqual(len(remote), 1)
+                            result[remote.pop()] = status
+                        else:
+                            self.assertEqual(status, 200)
+                            self.assertEqual(len(remote), 2)
+                            result[min(remote)] = 403
+                        batches.append(jobs)
+                    observed.update(result)
+                    return result
+
+                report = resume(dispatch)
+                self.assertEqual(observed.get("audit"), 200)
+                self.assertEqual(len(batches), 1 if status == 401 else 2)
+                self.assertEqual(report, observed)
+
+
 if __name__ == "__main__":
     cases = {case.__name__.lower(): case for case in (
         Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract, Catalog,
-        Transition, Prerequisite, Handoff, Boundary,
+        Transition, Prerequisite, Handoff, Boundary, Recovery,
     )}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)

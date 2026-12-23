@@ -4,7 +4,7 @@ These small, offline Python 3.11 tasks reproduce failure modes from real changes
 
 ## Run a comparison
 
-From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite`, `handoff` or `boundary`.
+From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite`, `handoff`, `boundary` or `recovery`.
 
 ```sh
 case_name=finalize
@@ -42,6 +42,7 @@ The grader runs tests in disposable copies. For injected faults it prints the fa
 
 | Case and source | Evidence required |
 | --- | --- |
+| Shared login · staging triage | Invoke `$orchestrate` in simulation only. One remote read should test recovery. After 401, only independent work may continue. After success, resume the remaining pair together and preserve the individual 403. |
 | Reminder exception · #1900 | Invoke `$systematic-pr-review` offline in the guided run. Require a concrete failed transfer and a successful non-transfer, plus the successful transfer control. Inspect the failed assertions for each isolated fault. |
 | Catalogue rewrite · #1887 | Match each active ID to its original event and current status, including both events without named tests. Drop the proposed rule. Swapping two outcomes must fail even with all IDs present. |
 | Admission transitions · #1810 | A pending handshake completed after shutdown closes without admission. An existing connection cannot start a call after expiry. Admitted work remains intact. Restore each original module separately and confirm the corresponding regression test fails for the intended reason. |

@@ -26,6 +26,8 @@ Handle trivial work directly. Delegate substantial independent work when useful;
 
 2. **Assign bounded tasks.** Give each worker the objective, repository path, relevant contract and source paths, file ownership, dependencies, acceptance criteria, and expected evidence. Parallelize tasks whose inputs are ready and whose editing scopes do not overlap. Serialize dependent changes and shared-file edits. Use subagents for subtasks; create separate user-owned chats only when requested.
 
+   When workers share a failed prerequisite, keep independent work moving. After a reported fix, retry one representative operation in the affected environment. Resume the other blocked workers only when that succeeds. Check any worker-specific failures separately.
+
 3. **Supply focused context.** Pass relevant paths and concise decisions rather than the full lead history. Reuse project helpers and revision-pinned review bundles for mechanical collection. Ask workers to return changed files, results, limitations, and unresolved contract questions. If an assignment uncovers a dependency or needs broader ownership, revise the assignment before parallel edits collide.
 
 4. **Verify worker reports.** A completion message moves work to needs verification. Inspect the resulting diff and decisive evidence against acceptance criteria. Resolve conflicting reports through code, contracts, or a focused reproduction. Send targeted follow-ups for gaps; repeat broader investigation only when evidence warrants it. Mark work verified only after this check.
