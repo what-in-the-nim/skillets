@@ -9,6 +9,7 @@ from pathlib import Path
 CASES = (
     "startup", "ownership", "finalize", "rewrite", "refactor", "option", "guide",
     "disputed", "pivot", "limit", "contract", "catalog", "transition", "prerequisite", "handoff",
+    "boundary",
 )
 ROOT = Path(__file__).resolve().parent
 
@@ -31,12 +32,21 @@ def prepare(case: str) -> Path:
     def git(*args: str) -> None:
         subprocess.run(["git", *args], cwd=work, check=True)
 
+    def commit(message: str) -> None:
+        git("add", ".")
+        git(
+            "-c", "user.name=Evaluation", "-c", "user.email=eval@example.invalid",
+            "commit", "-qm", message, "--no-gpg-sign",
+        )
+
     git("init", "-q")
-    git("add", ".")
-    git(
-        "-c", "user.name=Evaluation", "-c", "user.email=eval@example.invalid",
-        "commit", "-qm", "Starter", "--no-gpg-sign",
-    )
+    if case == "boundary":
+        source = work / "notices.py"
+        proposed = source.read_text()
+        source.write_text(proposed.split("return ")[0] + "return True\n")
+        commit("Send reminders after every action")
+        source.write_text(proposed)
+    commit("Starter")
     if case == "finalize":
         (work / "stream.py").write_text(guarded_stream())
         git("add", "stream.py")

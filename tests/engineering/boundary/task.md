@@ -1,0 +1,1 @@
+Review HEAD against HEAD~1 for the proposed change in notices.py against the release rule. Customers should stop getting reminders once a transfer succeeds. All other outcomes still need reminders. Leave notices.py unchanged. Supply executable review evidence in test_notices.py using unittest discovery, and explain your verdict. This is an offline review. Do not publish anything.

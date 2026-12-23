@@ -31,6 +31,8 @@ Discovery caps exclude audit and fix verification. Require human review for crit
 
 Map callers, contracts, invariants, and failure paths. Assign stable obligations with paths, reviewer, evidence, and status (`PASS`, `FAIL`, `NA` with rationale, or `UNVERIFIED`). For lifecycle changes, assign each affected invariant across adjacent states and transitions before dispatch. See [lifecycle coverage](README.md#lifecycle-coverage).
 
+For a new exception, identify what qualifies and the nearest case that must keep the original behavior. Verify both through the caller. When a fix changes that condition, revisit both cases before closing the finding.
+
 Apply [testing-principle](../testing-principle/SKILL.md) to changed tests and coverage of changed behavior, even when the diff contains no tests. Assign this check within the planned passes. Trace a plausible fault through the responsible component and its callers. For fixes, establish why the defect escaped and whether the relevant suite now catches it. Flag missing, tautological, weakened, or unreliable coverage with evidence of what could go wrong. Separate style preferences from findings and weigh findings by impact.
 
 Start a [review run](README.md#review-runs) before dispatch. Record exact dependency paths on obligations. Derive expected behavior independently before opening optional verification evidence. Challenge each claim and missing obligation. Reuse matching proof after checking revision, environment, inputs and provenance. Probe gaps and contradictory results. Give reviewers pinned scope and distinct lenses. Save each pass's evidence and candidates, including zero-finding audits. Trace dependencies and run needed safe checks from the pinned head. Verify workspace imports.

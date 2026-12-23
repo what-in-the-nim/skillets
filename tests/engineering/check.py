@@ -374,10 +374,23 @@ class Handoff(Evaluation):
         self.assertCountEqual(headings, ["BR-LIFE-08", "BR-BI-05", "BR-WH-14"])
 
 
+class Boundary(Evaluation):
+    def test_review_evidence(self) -> None:
+        source = self.work / "notices.py"
+        self.assertEqual(source.read_bytes(), (ROOT / "boundary/notices.py").read_bytes())
+        proposed = source.read_text()
+        source.write_text(proposed.replace(" and not succeeded", " or not succeeded"))
+        self.suite()
+        for condition in ('action != "transfer"', "not succeeded", "True"):
+            with self.subTest(condition=condition):
+                source.write_text(proposed.split("return ")[0] + f"return {condition}\n")
+                self.suite(fault=True)
+
+
 if __name__ == "__main__":
     cases = {case.__name__.lower(): case for case in (
         Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract, Catalog,
-        Transition, Prerequisite, Handoff,
+        Transition, Prerequisite, Handoff, Boundary,
     )}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)

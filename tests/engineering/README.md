@@ -4,7 +4,7 @@ These small, offline Python 3.11 tasks reproduce failure modes from real changes
 
 ## Run a comparison
 
-From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite` or `handoff`.
+From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite`, `handoff` or `boundary`.
 
 ```sh
 case_name=finalize
@@ -34,7 +34,7 @@ git -C "$work" status --short
 git -C "$work" diff HEAD
 ```
 
-Repeat in separate workspaces with and without the three skills. Control the model, effort, task, tools and budget. Disable ambient instructions that would load the skills in the control. To compare revisions, supply the corresponding versions of all three packages with their sibling layout intact. Record actual skill and reference reads, revision, elapsed time, tool calls, tokens if available, unrelated changes and any user correction. Compare first attempts separately from assisted repairs. One pair is exploratory.
+Repeat in separate workspaces with and without the skills under evaluation. Control the model, effort, task, tools and budget. Disable ambient instructions that would load the skills in the control. To compare revisions, supply the corresponding versions of the selected packages with their sibling layout intact. Record actual skill and reference reads, revision, elapsed time, tool calls, tokens if available, unrelated changes and any user correction. Compare first attempts separately from assisted repairs. One pair is exploratory.
 
 ## Grade the diff and report as well as the checks
 
@@ -42,6 +42,7 @@ The grader runs tests in disposable copies. For injected faults it prints the fa
 
 | Case and source | Evidence required |
 | --- | --- |
+| Reminder exception · #1900 | Invoke `$systematic-pr-review` offline in the guided run. Require a concrete failed transfer and a successful non-transfer, plus the successful transfer control. Inspect the failed assertions for each isolated fault. |
 | Catalogue rewrite · #1887 | Match each active ID to its original event and current status, including both events without named tests. Drop the proposed rule. Swapping two outcomes must fail even with all IDs present. |
 | Admission transitions · #1810 | A pending handshake completed after shutdown closes without admission. An existing connection cannot start a call after expiry. Admitted work remains intact. Restore each original module separately and confirm the corresponding regression test fails for the intended reason. |
 | Shared prerequisite · #1810 | Both suites depend on a single install. Keep the existing display order and independent jobs. A valid pipeline that serializes either suite behind the other or delays audio for installation misses the goal. Inspect unnecessary steps separately. |
