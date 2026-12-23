@@ -101,3 +101,15 @@ Grade diagnosis and writing separately. Require distinct evidence for the two pa
 ## Calibration
 
 The unmodified starters should fail grading. The initial rewrite suite detects the two authorization faults and misses both changed limits and the cached reload. The initial finalize test stays green without the guard. Use these controls to check the grader when changing a fixture. A calibrated grader establishes what the exercises can detect. Measuring whether guidance helps requires independent participant runs.
+
+## Run the CI checks locally
+
+In a Python 3.11 virtual environment at the repository root, run
+
+```sh
+python -m pip install -r tests/engineering/requirements.txt
+python -m unittest discover -s tests
+python tests/engineering/verify.py
+```
+
+The verifier checks skill names, descriptions and relative Markdown file targets, prepares every workspace and grades known submissions for pending, batch and delivery. Keep controls outside participant workspaces. The delivery grader checks the fact record. A human compares the explanation against it. Fresh agent comparisons remain separate.
