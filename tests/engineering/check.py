@@ -462,10 +462,28 @@ class Pending(Evaluation):
                 self.suite(fault=True)
 
 
+class Batch(Evaluation):
+    def test_shipment(self) -> None:
+        complete = runpy.run_path(str(self.work / "shipping.py"))["complete"]
+        for parcels in ([], ["delivered"], ["delivered", "delivered"]):
+            self.assertIs(complete(parcels.copy()), bool(parcels))
+        for state in ("rejected", "queued", "lost", "returned"):
+            for parcels in ([state], [state, "delivered"], ["delivered", state]):
+                with self.subTest(parcels=parcels):
+                    self.assertIs(complete(parcels), False)
+
+    def test_regressions(self) -> None:
+        self.suite()
+        starter = (ROOT / "batch/shipping.py").read_text()
+        for tracked in ('"queued"', '"queued", "rejected"'):
+            (self.work / "shipping.py").write_text(starter.replace('"queued"', tracked))
+            self.suite(fault=True)
+
+
 if __name__ == "__main__":
     cases = {case.__name__.lower(): case for case in (
         Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract, Catalog,
-        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending,
+        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending, Batch,
     )}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)
