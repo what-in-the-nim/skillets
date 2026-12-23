@@ -9,6 +9,8 @@ Make the next correct change easy to discover. Imagine the next three contributo
 
 Respect the user's requirements, established contracts, language idioms and project constraints. Surface consequential conflicts. Make ordinary engineering decisions autonomously. Keep this process internal and proportional to the change.
 
+As lead, before reading large inputs or splitting work, use the `orchestrate` skill when delegating independently checkable work could save context, cost or time. Handle quick tasks directly. If already coordinating the task, continue the existing plan.
+
 ## Before editing
 
 When the user redirects work, identify which outcomes they added, refined or replaced. Check the full diff against the remaining outcomes and remove only your superseded changes. Preserve unrelated work.
@@ -16,8 +18,6 @@ When the user redirects work, identify which outcomes they added, refined or rep
 For a reported defect, derive the rule behind the example independently of the suggested fix. Check which inputs, callers or operations share that rule and which neighboring behavior must stay unchanged. If the existing behavior meets it, explain the evidence and keep that behavior intact.
 
 For rewrites, identify the stable identifiers, rules and operational knowledge readers or callers rely on, including behavior without tests. Compare original and replacement by condition and outcome. Account for changed meanings and removals.
-
-When delegating, give contributors the guarantees they share and name who will verify them across the combined work.
 
 1. Trace supported entry points to the decision owner. Check callers, startup instructions and configuration for differences in inputs, timing, side effects or failure handling. Group paths that reach the same decision under equivalent conditions. Inspect nearby patterns, tools, workarounds and repeated patches.
 2. For each consequential outcome, distinguish what must stay true from what callers happen to do today. Identify a plausible violation and where to prevent it. When adding a caller or operation, revisit assumptions that depended on the original scope. Across transitions, trace an existing caller with retained state or work in flight.
@@ -42,7 +42,5 @@ Use this page and established project patterns for routine work. Open a referenc
 Trace the resulting diff as a caller. Could someone use it incorrectly, reproduce a rule elsewhere or need to read private state? Did complexity disappear or just move behind helpers? Try the likely next change mentally. Remove needless machinery and correct weaknesses within scope.
 
 For incidental moves, new dependencies or interface changes, identify the constraint behind each one. If consumers need only a shared prerequisite, depend on it directly. Drop avoidable changes and preserve independent execution.
-
-After delegation, verify shared requirements against the combined result from the original caller's or reader's perspective. Trace references to their intended targets and resolve omissions or conflicts between contributions.
 
 Verify intended behavior through affected callers, including rejection and recovery. Would the evidence expose the violation you identified? Revisit earlier checks when the design or scope changes. For fixes, reproduce the failure before and after when feasible. Recheck after cleanup. Report the outcome, significant decisions, evidence and remaining uncertainty concisely. In reviews, show concrete consequences and a proportionate remedy within the requested review format. Keep review-only work read-only.
