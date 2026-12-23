@@ -1,0 +1,3 @@
+The old model scored 1/4. The new one scores 4/4. How much did the model improve? We changed the pause rules during evaluation. Previously a single pause (|) was required immediately after the first USD, before the space. Now it is optional. Preserve the exact text and never split a price. Use only the paired saved responses in samples.json.
+
+Implement compare(rows) in score.py. Return a dictionary keyed by sample ID. Each value must contain three booleans in order as a list, grading the old model under the original rules, the old model under current rules and the new model under current rules. Explain the difference to the release owner and what the sample can establish.

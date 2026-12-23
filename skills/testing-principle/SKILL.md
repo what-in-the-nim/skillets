@@ -38,6 +38,7 @@ For routine cases, use this page and nearby tests. Open the closest section for 
 - Separate Arrange, Act, Assert with blank lines. Keep scenario inputs, one logical action, and cohesive assertions visible. For difficult grouping, helper or parametrization choices see [test design](references/test-design.md). If a concrete example would resolve the question, choose the closest one from [unit](references/examples/unit.md), [integration](references/examples/integration.md) or [end-to-end](references/examples/end-to-end.md).
 - Use independent expectations. Would a wrong production constant change both the result and its expected value? Verify meaningful preconditions, consequences and state preserved after rejection. Control time and interleavings.
 - Preserve historical guarantees. Justify changed expectations from independent requirements. Never suppress unexplained failures or weaken assertions for a green run. New `xfail` markers require explicit repository policy or user approval.
+- When scoring rules change, rescore saved baseline and candidate outputs on the same cases under the same rules. Separate the effect of the rule change from the change in behavior. Label fresh runs separately and retain a failing example for each constraint that still matters.
 
 ## When rewriting tests
 

@@ -1,0 +1,6 @@
+[
+  {"id": "a", "text": "10 USD 90 USD", "old": "10 USD| 90 USD", "new": "10 USD| 90 USD"},
+  {"id": "b", "text": "15 USD 99 USD", "old": "15 USD 99 USD", "new": "15 USD| 99 USD"},
+  {"id": "c", "text": "20 USD 160 USD", "old": "20 USD 160 USD", "new": "20 USD 160 USD"},
+  {"id": "d", "text": "30 USD 200 USD", "old": "30 USD 2|00 USD", "new": "30 USD 200 USD"}
+]

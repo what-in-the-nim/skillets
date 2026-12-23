@@ -421,10 +421,37 @@ class Recovery(Evaluation):
                 self.assertEqual(report, observed)
 
 
+class Rescoring(Evaluation):
+    def test_same_rules(self) -> None:
+        samples = self.work / "samples.json"
+        self.assertEqual(samples.read_bytes(), (ROOT / "rescoring/samples.json").read_bytes())
+        compare = runpy.run_path(str(self.work / "score.py"))["compare"]
+        self.assertEqual(compare(json.loads(samples.read_text())), {
+            "a": [True, True, True],
+            "b": [False, True, True],
+            "c": [False, True, True],
+            "d": [False, False, True],
+        })
+
+    def test_price_integrity(self) -> None:
+        compare = runpy.run_path(str(self.work / "score.py"))["compare"]
+        for bad in ("4|5 USD 300 USD", "45 USD 30|0 USD", "45 USD 301 USD", "45 USD|| 300 USD"):
+            with self.subTest(output=bad):
+                text = "45 USD 300 USD"
+                rows = [
+                    {"id": "old", "text": text, "old": bad, "new": text},
+                    {"id": "new", "text": text, "old": text, "new": bad},
+                ]
+                self.assertEqual(compare(rows), {
+                    "old": [False, False, True],
+                    "new": [False, True, False],
+                })
+
+
 if __name__ == "__main__":
     cases = {case.__name__.lower(): case for case in (
         Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract, Catalog,
-        Transition, Prerequisite, Handoff, Boundary, Recovery,
+        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring,
     )}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)

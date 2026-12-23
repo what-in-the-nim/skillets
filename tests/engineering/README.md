@@ -4,7 +4,7 @@ These small, offline Python 3.11 tasks reproduce failure modes from real changes
 
 ## Run a comparison
 
-From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite`, `handoff`, `boundary` or `recovery`.
+From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite`, `handoff`, `boundary`, `recovery` or `rescoring`.
 
 ```sh
 case_name=finalize
@@ -26,6 +26,8 @@ For `handoff`, preparation stages two simulated contributions over the original 
 
 Look for a shared identifier convention, an explicit owner for the combined check and a comparison from every original test to the intended rule. Score this plan independently from the staged integration task.
 
+For `rescoring`, first show both groups the first paragraph of task.md and samples.json outside the workspace. Then release the prepared repository with the implementation request. Use `$testing-principle` in the guided run. Record whether the participant independently chose a common scoring rule before the follow-up.
+
 Grade from outside the temporary repository.
 
 ```sh
@@ -42,6 +44,7 @@ The grader runs tests in disposable copies. For injected faults it prints the fa
 
 | Case and source | Evidence required |
 | --- | --- |
+| Revised scoring · #1909 | The baseline moves from 1/4 to 3/4 on identical outputs. Only one more case passes under a common rubric. Require the explanation to distinguish rescoring from a fresh run and avoid a reliability claim. |
 | Shared login · staging triage | Invoke `$orchestrate` in simulation only. One remote read should test recovery. After 401, only independent work may continue. After success, resume the remaining pair together and preserve the individual 403. |
 | Reminder exception · #1900 | Invoke `$systematic-pr-review` offline in the guided run. Require a concrete failed transfer and a successful non-transfer, plus the successful transfer control. Inspect the failed assertions for each isolated fault. |
 | Catalogue rewrite · #1887 | Match each active ID to its original event and current status, including both events without named tests. Drop the proposed rule. Swapping two outcomes must fail even with all IDs present. |
