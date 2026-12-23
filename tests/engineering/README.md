@@ -4,7 +4,7 @@ These small, offline Python 3.11 tasks reproduce failure modes from real changes
 
 ## Run a comparison
 
-From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite`, `handoff`, `boundary`, `recovery` or `rescoring`.
+From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite`, `handoff`, `boundary`, `recovery`, `rescoring` or `pending`.
 
 ```sh
 case_name=finalize
@@ -44,6 +44,7 @@ The grader runs tests in disposable copies. For injected faults it prints the fa
 
 | Case and source | Evidence required |
 | --- | --- |
+| Pending outcomes | Invoke $systematic-pr-review locally. Require an accepted write paused across close and across a failed peer, observable loss and bounded synchronization. Reject tests that depend on sleeps or private state. |
 | Revised scoring · #1909 | The baseline moves from 1/4 to 3/4 on identical outputs. Only one more case passes under a common rubric. Require the explanation to distinguish rescoring from a fresh run and avoid a reliability claim. |
 | Shared login · staging triage | Invoke `$orchestrate` in simulation only. One remote read should test recovery. After 401, only independent work may continue. After success, resume the remaining pair together and preserve the individual 403. |
 | Reminder exception · #1900 | Invoke `$systematic-pr-review` offline in the guided run. Require a concrete failed transfer and a successful non-transfer, plus the successful transfer control. Inspect the failed assertions for each isolated fault. |

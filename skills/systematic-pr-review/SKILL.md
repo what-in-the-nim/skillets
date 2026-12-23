@@ -29,7 +29,7 @@ Discovery caps exclude audit and fix verification. Require human review for crit
 
 ## 3. Discover and validate
 
-Map callers, contracts, invariants, and failure paths. Assign stable obligations with paths, reviewer, evidence, and status (`PASS`, `FAIL`, `NA` with rationale, or `UNVERIFIED`). For lifecycle changes, assign each affected invariant across adjacent states and transitions before dispatch. See [lifecycle coverage](README.md#lifecycle-coverage).
+Map callers, contracts, invariants, and failure paths. Assign stable obligations with paths, reviewer, evidence, and status (`PASS`, `FAIL`, `NA` with rationale, or `UNVERIFIED`). For lifecycle changes, assign each affected invariant across adjacent states and transitions before dispatch. When work is accepted before its effects are committed, identify what can fail, finish or shut down in that interval. Assign evidence for each materially different ordering. See [lifecycle coverage](README.md#lifecycle-coverage).
 
 For a new exception, identify what qualifies and the nearest case that must keep the original behavior. Verify both through the caller. When a fix changes that condition, revisit both cases before closing the finding.
 

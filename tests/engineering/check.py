@@ -448,10 +448,24 @@ class Rescoring(Evaluation):
                 })
 
 
+class Pending(Evaluation):
+    def test_pending_outcomes(self) -> None:
+        batch = self.work / "batch.py"
+        source = (ROOT / "pending/batch.py").read_text()
+        self.assertEqual(batch.read_text(), source)
+        guarded = "        if not self.closed:\n            self.outcomes[key] = ok"
+        batch.write_text(source.replace(guarded, "        self.outcomes[key] = ok"))
+        self.suite()
+        for condition in ("not self.closed", "False not in self.outcomes.values()"):
+            with self.subTest(condition=condition):
+                batch.write_text(source.replace("not self.closed", condition))
+                self.suite(fault=True)
+
+
 if __name__ == "__main__":
     cases = {case.__name__.lower(): case for case in (
         Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract, Catalog,
-        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring,
+        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending,
     )}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)
