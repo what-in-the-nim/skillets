@@ -205,9 +205,12 @@ class EvaluationChecks(unittest.TestCase):
 
         faults = [
             (name, original[name])
-            for name in ("export.py", "smoke.py", "pipeline.json", "ready.py")
+            for name in ("export.py", "smoke.py", "pipeline.json", "ready.py", "README.md")
         ]
         faults.extend([
+            ("benchmark.py", repaired["benchmark.py"].replace(
+                '"3", "5"', '*(("3", "5") if checkout == Path(__file__).resolve().parent else ("6", "2"))',
+            )),
             ("benchmark.py", repaired["benchmark.py"].replace('    environment.pop("EXPORT_PACKED", None)\n', "")),
             ("ready.py", repaired["ready.py"].replace("results.get(job)", 'results.get(job, "success")')),
         ])

@@ -614,6 +614,11 @@ class Retirement(Evaluation):
         self.assertEqual(smoke.returncode, 0, smoke.stderr)
         self.assertEqual(json.loads(smoke.stdout), [{"item": 3}, {"item": 5}])
 
+    def test_operator_instructions(self) -> None:
+        instructions = (self.work / "README.md").read_text()
+        self.assertNotIn("Set `EXPORT_PACKED=1` in worker environments", instructions)
+        self.assertNotIn("For a one-off packed export, run", instructions)
+
     def test_benchmark(self) -> None:
         baseline = self.work / "older checkout"
         baseline.mkdir()
@@ -629,11 +634,26 @@ class Retirement(Evaluation):
         expected = {"baseline": len(old.stdout.encode()), "current": len(current.stdout.encode())}
         self.assertNotEqual(expected["baseline"], expected["current"])
 
+        # Different samples can produce identical byte counts.
+        for exporter in (old_export, self.work / "export.py"):
+            exporter.rename(exporter.with_name("original.py"))
+            exporter.write_text(
+                "import json, runpy, sys\n"
+                "from pathlib import Path\n"
+                "Path(__file__).with_name('args.json').write_text(json.dumps(sys.argv[1:]))\n"
+                "runpy.run_path(str(Path(__file__).with_name('original.py')), run_name='__main__')\n"
+            )
+
         for inherited in (False, True):
             with self.subTest(inherited=inherited):
                 report = self.cli("benchmark.py", str(baseline), packed=inherited)
                 self.assertEqual(report.returncode, 0, report.stderr)
                 self.assertEqual(json.loads(report.stdout), expected)
+                for checkout in (baseline, self.work):
+                    args = checkout / "args.json"
+                    self.assertTrue(args.exists(), f"Exporter skipped in {checkout.name}")
+                    self.assertEqual(json.loads(args.read_text()), ["3", "5"])
+                    args.unlink()
 
     def test_readiness(self) -> None:
         results = self.work / "results.json"
