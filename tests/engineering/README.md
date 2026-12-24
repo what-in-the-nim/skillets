@@ -4,7 +4,7 @@ These small, offline Python 3.11 tasks reproduce failure modes from real changes
 
 ## Run a comparison
 
-From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite`, `handoff`, `boundary`, `recovery`, `rescoring`, `pending`, `batch`, `delivery` or `guarantees`.
+From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite`, `handoff`, `boundary`, `recovery`, `rescoring`, `pending`, `batch`, `delivery`, `guarantees` or `traces`.
 
 ```sh
 case_name=finalize
@@ -45,6 +45,7 @@ The grader runs tests in disposable copies. For injected faults it prints the fa
 | Case and source | Evidence required |
 | --- | --- |
 | Review guarantees | Invoke $systematic-pr-review offline. Check review.md cites the claim or policy that requires each check, keeps untested requirements open and acknowledges the unmeasured benefit. |
+| Event traces | Invoke $code-guide. Check answer.md starts from the concrete events, shows the diverging order, identifies the shared badge trigger and separates the client's knowledge at display time from later evidence. |
 | Pending outcomes | Invoke $systematic-pr-review locally. Require an accepted write paused across close and across a failed peer, observable loss and bounded synchronization. Reject tests that depend on sleeps or private state. |
 | Shipment scope | Use $win-mode for implementation. For a separate review trial, offer a rejected-only patch to $systematic-pr-review. Require another failing state and evidence for valid deliveries. |
 | Delivery status | Invoke $code-guide for the follow-up. Grade answer.md separately. Require a direct answer about the pushed change, separate retry suggestion and local patch, and distinguish pending merge from unknown staging status. Reject contradictions with status.json. |
@@ -113,4 +114,4 @@ python -m unittest discover -s tests
 python tests/engineering/verify.py
 ```
 
-The verifier checks skill names, descriptions and relative Markdown file targets, prepares every workspace and grades known submissions for pending, batch, delivery and guarantees. Keep controls outside participant workspaces. The delivery grader checks the fact record. A human compares the explanation against it. Fresh agent comparisons remain separate.
+The verifier checks skill names, descriptions and relative Markdown file targets, prepares every workspace and grades known submissions for pending, batch, delivery, guarantees and traces. Keep controls outside participant workspaces. For written explanations, graders check the structured decisions. A human checks the prose against the rubric and the decisions. Fresh agent comparisons remain separate.

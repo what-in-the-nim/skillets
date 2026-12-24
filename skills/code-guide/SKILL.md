@@ -17,6 +17,8 @@ For a factual follow-up, answer directly with one example or caveat if useful. I
 
 When an explanation mixes changes and recommendations, lead with what actually shipped or changed and where. Distinguish local work, pushed commits, merge and deployment as the evidence permits. Separate proposals from remaining verification and name any unknown status.
 
+When the answer depends on event order or what a component knew, start with a concrete timeline or sequence diagram. Show where comparable traces diverge, even if they end in the same visible state. Separate observations from inferences and identify which ordering the protocol guarantees.
+
 For a design challenge, distinguish the required outcome from the implementation choice. Check the deciding constraint against the actual system, compare alternatives on that basis and explain your recommendation. Reuse context the reader already has.
 
 ## Build a walkthrough

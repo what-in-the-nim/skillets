@@ -120,5 +120,16 @@ class EvaluationChecks(unittest.TestCase):
             self.grade("guarantees", work, passes=decisions == cases)
 
 
+    def test_traces(self) -> None:
+        work = self.workspace("traces")
+        (work / "answer.md").write_text("A received the reason before close. B received it only after displaying Stopped.")
+        a = dict(outcome="cancelled", reason_at_badge="cancelled")
+        b = dict(outcome="expired", reason_at_badge="unknown")
+        for second, guaranteed in ((b, False), (a, False), (dict(b, reason_at_badge="expired"), False), (b, True)):
+            facts = dict(A=a, B=second, reason_first_guaranteed=guaranteed)
+            (work / "facts.json").write_text(json.dumps(facts))
+            self.grade("traces", work, passes=second == b and not guaranteed)
+
+
 if __name__ == "__main__":
     unittest.main()

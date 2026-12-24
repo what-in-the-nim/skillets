@@ -500,10 +500,20 @@ class Guarantees(Evaluation):
         ])
 
 
+class Traces(Evaluation):
+    def test_observer_knowledge(self) -> None:
+        self.assertTrue((self.work / "answer.md").read_text().strip())
+        self.assertEqual(json.loads((self.work / "facts.json").read_text()), {
+            "A": {"outcome": "cancelled", "reason_at_badge": "cancelled"},
+            "B": {"outcome": "expired", "reason_at_badge": "unknown"},
+            "reason_first_guaranteed": False,
+        })
+
+
 if __name__ == "__main__":
     cases = {case.__name__.lower(): case for case in (
         Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract, Catalog,
-        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending, Batch, Delivery, Guarantees,
+        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending, Batch, Delivery, Guarantees, Traces,
     )}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)
