@@ -31,6 +31,7 @@ class ReviewPrTest(unittest.TestCase):
             (bundle / "pr.json").write_text(json.dumps({"review_comments": 1}))
             manifest = {"expected_head": "abc", "repo_url": "https://git.example/owner/repo", "target": "origin/dev"}
             args = SimpleNamespace(bundle=str(bundle), number=42)
+            discussion = [{"id": comment_id} for comment_id in range(1, 52)]
 
             def response(command, **_kwargs):
                 """Return deterministic Gitea pages for the collector."""
@@ -44,8 +45,8 @@ class ReviewPrTest(unittest.TestCase):
                     body = '{"message":"not found"}' if mode == "error" else json.dumps([{"id": 7}] if mode == "complete" else [])
                 elif "/reviews?" in endpoint:
                     body = json.dumps([{"id": 12}])
-                elif "/issues/42/comments?" in endpoint:
-                    body = "[]"
+                elif endpoint.split("?", 1)[0].endswith("/issues/42/comments"):
+                    body = json.dumps(discussion)
                 else:
                     raise AssertionError(endpoint)
                 return subprocess.CompletedProcess(command, 0, body.encode(), b"")
@@ -58,6 +59,7 @@ class ReviewPrTest(unittest.TestCase):
                 result = json.loads(printed.getvalue())
                 self.assertEqual(result["files"], 51)
                 self.assertEqual(len(json.loads((bundle / "gitea-files.json").read_text())), 51)
+                self.assertEqual(json.loads((bundle / "discussion.json").read_text()), discussion)
                 self.assertTrue((bundle / "gitea.diff").read_bytes().startswith(b"diff --git"))
                 self.assertEqual(result["inline_status"], "complete" if mode == "complete" else "unavailable")
                 if mode != "complete":

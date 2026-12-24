@@ -153,6 +153,8 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual([method for method, _, _ in self.writes], ['PATCH'])
 
     def test_first_marked_comment_is_reused_even_if_it_uses_the_legacy_marker(self):
+        for _ in range(50):
+            self.save_comment({'body': 'Discussion'})
         primary = self.save_comment({'body': 'Earlier fix report\n<!-- systematic-pr-review: 142 fix-only -->'})
         self.save_comment({'body': 'Later full report\n<!-- systematic-pr-review: 142 -->'})
         self.args.comment_only = True

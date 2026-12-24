@@ -194,7 +194,13 @@ def publish(args):
     actor = request('/user')['id']
     marker = review_marker(pr)
     legacy_marker = f'<!-- systematic-pr-review: {pr} fix-only -->'
-    reports = [item for item in pages(request, comments, gitea)
+    if gitea:
+        discussion = request(comments)
+        if not isinstance(discussion, list):
+            raise ValueError(f'Expected a list from {comments}')
+    else:
+        discussion = pages(request, comments, gitea)
+    reports = [item for item in discussion
                if (item.get('body') or '').rstrip().endswith((marker, legacy_marker))]
     existing = min(reports, key=lambda item: item['id'], default=None)
     if existing and (existing.get('user') or {}).get('id') != actor:

@@ -124,7 +124,7 @@ def prepare(args):
 
 
 def collect(args):
-    """Save paginated Gitea evidence for a prepared PR bundle."""
+    """Save Gitea evidence for a prepared PR bundle."""
     bundle, manifest = load_bundle(args.bundle)
     if not manifest["expected_head"]:
         raise ValueError("collect requires a PR bundle")
@@ -135,14 +135,18 @@ def collect(args):
     remote = manifest["target"].split("/", 1)[0]
     base = f"repos/{repo_path}/pulls/{args.number}"
 
+    def get_list(endpoint):
+        result = json.loads(tea_api(remote, endpoint))
+        if not isinstance(result, list):
+            raise ValueError(f"Gitea list request failed: {endpoint}")
+        return result
+
     def pages(endpoint):
         """Read every page of a Gitea list endpoint."""
         items = []
         for page in range(1, 101):
             separator = "&" if "?" in endpoint else "?"
-            result = json.loads(tea_api(remote, f"{endpoint}{separator}limit=50&page={page}"))
-            if not isinstance(result, list):
-                raise ValueError(f"Gitea list request failed: {endpoint}")
+            result = get_list(f"{endpoint}{separator}limit=50&page={page}")
             items.extend(result)
             if len(result) < 50:
                 return items
@@ -150,7 +154,7 @@ def collect(args):
 
     files = pages(f"{base}/files")
     reviews = pages(f"{base}/reviews")
-    discussion = pages(f"repos/{repo_path}/issues/{args.number}/comments")
+    discussion = get_list(f"repos/{repo_path}/issues/{args.number}/comments")
     diff = tea_api(remote, f"{base}.diff")
     if not diff or diff.lstrip().startswith(b'{"message"'):
         raise ValueError("Gitea PR diff is empty or unavailable")
