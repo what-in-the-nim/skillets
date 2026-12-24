@@ -9,7 +9,7 @@ from pathlib import Path
 CASES = (
     "startup", "ownership", "finalize", "rewrite", "refactor", "option", "guide",
     "disputed", "pivot", "limit", "contract", "catalog", "transition", "prerequisite", "handoff",
-    "boundary", "recovery", "rescoring", "pending", "batch", "delivery",
+    "boundary", "recovery", "rescoring", "pending", "batch", "delivery", "guarantees",
 )
 ROOT = Path(__file__).resolve().parent
 

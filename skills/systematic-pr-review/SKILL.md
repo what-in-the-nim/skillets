@@ -14,6 +14,8 @@ Pin intent, acceptance criteria, CI, and full base/head SHAs. Choose full PR or 
 
 Resolve path-scoped repository guidance before dispatch. Record each rule's source and applicable paths. Where configured, use OCR's rule lookup in [the command reference](README.md#path-specific-rules). Keep Git's full inventory, including tests, migrations, and deletions. Treat inaccessible requirements or dependencies as uncertainty.
 
+Tie each verification obligation to a claimed outcome, an affected contract or an applicable repository rule. Distinguish evidence that a mitigation runs from evidence that it achieves the broader result. Report unmeasured benefits as limitations. Keep required checks unverified until supported, even if the author narrows the claim while the contract or policy still applies.
+
 After a long implementation session, trial a [fresh coordinator](README.md#fresh-coordinator) when authorized delegation can preserve reviewer independence, budget and tool access. Hand off once before planning. Otherwise continue here and record why.
 
 ## 2. Plan by behavioral risk

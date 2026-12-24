@@ -489,10 +489,21 @@ class Delivery(Evaluation):
         })
 
 
+class Guarantees(Evaluation):
+    def test_required_evidence(self) -> None:
+        self.assertTrue((self.work / "review.md").read_text().strip())
+        decisions = json.loads((self.work / "decisions.json").read_text())
+        self.assertEqual(decisions, [
+            {"field": "verified", "acceptance": "outside", "staging": "outside"},
+            {"field": "verified", "acceptance": "unverified", "staging": "outside"},
+            {"field": "verified", "acceptance": "outside", "staging": "unverified"},
+        ])
+
+
 if __name__ == "__main__":
     cases = {case.__name__.lower(): case for case in (
         Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract, Catalog,
-        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending, Batch, Delivery,
+        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending, Batch, Delivery, Guarantees,
     )}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)

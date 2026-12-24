@@ -110,5 +110,15 @@ class EvaluationChecks(unittest.TestCase):
             self.grade("delivery", work, passes=retry == "proposed")
 
 
+    def test_guarantees(self) -> None:
+        work = self.workspace("guarantees")
+        (work / "review.md").write_text("Only the outbound field was observed. The second claim and third policy need more evidence.")
+        base = dict(field="verified", acceptance="outside", staging="outside")
+        cases = [base, dict(base, acceptance="unverified"), dict(base, staging="unverified")]
+        for decisions in (cases, [cases[1], *cases[1:]], [base] * 3, [*cases[:2], base]):
+            (work / "decisions.json").write_text(json.dumps(decisions))
+            self.grade("guarantees", work, passes=decisions == cases)
+
+
 if __name__ == "__main__":
     unittest.main()
