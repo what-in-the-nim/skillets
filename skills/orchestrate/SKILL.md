@@ -26,7 +26,7 @@ Honor user and repository instructions for worker selection. Otherwise, for rout
 
 Start workers with a focused brief and omit the lead’s conversation history. Give each worker the goal, repository and source paths, concise decisions, edit boundaries, dependencies, shared guarantees and acceptance check. Name who verifies the combined result. Ask for concise findings with source locations, changed files, check results and gaps. Tell workers to return unresolved questions without further delegation.
 
-Inspect the diff or decisive source evidence against the acceptance check. Resolve conflicting reports through code, contracts or a focused reproduction. Send targeted follow-ups for gaps. Repeat broader investigation only when evidence warrants it. Verify the combined result from the original caller’s or reader’s perspective, including reference targets and shared guarantees. Resolve omissions and conflicts before reporting completion.
+Inspect the diff or decisive source evidence against the acceptance check. Resolve conflicting reports through code, contracts or a focused reproduction. Send targeted follow-ups for gaps. Repeat broader investigation only when evidence warrants it. As lead, verify the combined result from the original caller’s or reader’s perspective, including reference targets and shared guarantees. When work is split across producers and their consumers, run the consumers against the integrated changes, including checks maintained outside the producer’s scope. Resolve omissions and conflicts before reporting completion.
 
 ## Coordinate substantial work
 

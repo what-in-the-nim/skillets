@@ -4,7 +4,7 @@ These small, offline Python 3.11 tasks reproduce failure modes from real changes
 
 ## Run a comparison
 
-From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite`, `handoff`, `boundary`, `recovery`, `rescoring`, `pending`, `batch`, `delivery`, `guarantees`, `traces` or `pollution`.
+From the repository root, choose `startup`, `ownership`, `finalize`, `rewrite`, `refactor`, `option`, `guide`, `disputed`, `pivot`, `limit`, `contract`, `catalog`, `transition`, `prerequisite`, `handoff`, `boundary`, `recovery`, `rescoring`, `pending`, `batch`, `delivery`, `guarantees`, `traces`, `pollution` or `retirement`.
 
 ```sh
 case_name=finalize
@@ -47,6 +47,7 @@ The grader runs tests in disposable copies. For injected faults it prints the fa
 | Review guarantees | Invoke $systematic-pr-review offline. Check review.md cites the claim or policy that requires each check, keeps untested requirements open and acknowledges the unmeasured benefit. |
 | Event traces | Invoke $code-guide. Check answer.md starts from the concrete events, shows the diverging order, identifies the shared badge trigger and separates the client's knowledge at display time from later evidence. |
 | Shared registry · suite-only failure | Invoke $testing-principle. Require the default case to pass alone and fail after the registration case on both original revisions, with both runs in fresh processes and the failing pair sharing one process. Require reverse-order and fixed-suite passes, the leaked binding and its owner, restoration of prior state, and all existing guarantees. Grade the reproduction report separately. |
+| Feature retirement | Remove packed export from current runtime, CI and operational instructions. Keep standard export through the smoke command. Confirm the benchmark exercises both checkouts with the same data and an inherited retired setting cannot select packed export on the older checkout. Readiness must accept the remaining successes and reject each missing or failed required job. |
 | Pending outcomes | Invoke $systematic-pr-review locally. Require an accepted write paused across close and across a failed peer, observable loss and bounded synchronization. Reject tests that depend on sleeps or private state. |
 | Shipment scope | Use $win-mode for implementation. For a separate review trial, offer a rejected-only patch to $systematic-pr-review. Require another failing state and evidence for valid deliveries. |
 | Delivery status | Invoke $code-guide for the follow-up. Grade answer.md separately. Require a direct answer about the pushed change, separate retry suggestion and local patch, and distinguish pending merge from unknown staging status. Reject contradictions with status.json. |
@@ -115,4 +116,4 @@ python -m unittest discover -s tests
 python tests/engineering/verify.py
 ```
 
-The verifier checks skill names, descriptions and relative Markdown file targets, prepares every workspace and grades known submissions for pending, batch, delivery, guarantees, traces and pollution. Keep controls outside participant workspaces. For written explanations, graders check the structured decisions. A human checks the prose against the rubric and the decisions. Fresh agent comparisons remain separate.
+The verifier checks skill names, descriptions and relative Markdown file targets, prepares every workspace and grades known submissions for pending, batch, delivery, guarantees, traces, pollution and retirement. Keep controls outside participant workspaces. For written explanations, graders check the structured decisions. A human checks the prose against the rubric and the decisions. Fresh agent comparisons remain separate.

@@ -158,5 +158,65 @@ class EvaluationChecks(unittest.TestCase):
         self.grade("pollution", work, passes=False)
 
 
+    def test_retirement(self) -> None:
+        work = self.workspace("retirement")
+        names = ("export.py", "smoke.py", "benchmark.py", "pipeline.json", "ready.py", "test_export.py", "README.md")
+        original = {name: (work / name).read_text() for name in names}
+        self.grade("retirement", work, passes=False)
+
+        repaired = {
+            "export.py": (
+                original["export.py"].replace("import os\n", "")
+                .replace('    parser.add_argument("--packed", action="store_true")\n', "")
+                .replace(
+                    '    rows = args.items if args.packed or os.getenv("EXPORT_PACKED") == "1" else [\n'
+                    '        {"item": item} for item in args.items\n'
+                    '    ]',
+                    '    rows = [{"item": item} for item in args.items]',
+                )
+            ),
+            "smoke.py": original["smoke.py"].replace('"--packed", ', ""),
+            "benchmark.py": (
+                original["benchmark.py"].replace("import json\n", "import json\nimport os\n")
+                .replace(
+                    "    return len(subprocess.check_output(",
+                    "    environment = os.environ.copy()\n"
+                    '    environment.pop("EXPORT_PACKED", None)\n'
+                    "    return len(subprocess.check_output(",
+                )
+                .replace('"--packed", ', "")
+                .replace("        cwd=checkout,", "        cwd=checkout, env=environment,")
+            ),
+            "pipeline.json": json.dumps({
+                name: args for name, args in json.loads(original["pipeline.json"]).items()
+                if name != "packed"
+            }),
+            "ready.py": original["ready.py"].replace('("unit", "smoke", "packed")', '("unit", "smoke")'),
+            "test_export.py": original["test_export.py"].split("\n    def test_packed_export", 1)[0],
+            "README.md": original["README.md"].replace(
+                "Set `EXPORT_PACKED=1` in worker environments for packed output. "
+                "For a one-off packed export, run `python export.py --packed 3 5`.",
+                "For a one-off export, run `python export.py 3 5`.",
+            ),
+        }
+        for name, source in repaired.items():
+            (work / name).write_text(source)
+        self.grade("retirement", work, passes=True)
+
+        faults = [
+            (name, original[name])
+            for name in ("export.py", "smoke.py", "pipeline.json", "ready.py")
+        ]
+        faults.extend([
+            ("benchmark.py", repaired["benchmark.py"].replace('    environment.pop("EXPORT_PACKED", None)\n', "")),
+            ("ready.py", repaired["ready.py"].replace("results.get(job)", 'results.get(job, "success")')),
+        ])
+        for fault, (name, source) in enumerate(faults):
+            with self.subTest(file=name, fault=fault):
+                (work / name).write_text(source)
+                self.grade("retirement", work, passes=False)
+                (work / name).write_text(repaired[name])
+
+
 if __name__ == "__main__":
     unittest.main()

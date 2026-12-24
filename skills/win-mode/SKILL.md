@@ -19,6 +19,8 @@ For a reported defect, derive the rule behind the example independently of the s
 
 For rewrites, identify the stable identifiers, rules and operational knowledge readers or callers rely on, including behavior without tests. Compare original and replacement by condition and outcome. Account for changed meanings and removals.
 
+For feature retirement, trace the setting or entry point through runtime, operational scripts and instructions, benchmarks, and CI jobs and their readiness checks. Update each active consumer. Exercise the surviving path through those consumers, including any supported historical checkout with inherited settings and rejection when a remaining required job is missing.
+
 1. Trace supported entry points to the decision owner. Check callers, startup instructions and configuration for differences in inputs, timing, side effects or failure handling. Group paths that reach the same decision under equivalent conditions. Inspect nearby patterns, tools, workarounds and repeated patches.
 2. For each consequential outcome, distinguish what must stay true from what callers happen to do today. Identify a plausible violation and where to prevent it. When adding a caller or operation, revisit assumptions that depended on the original scope. Across transitions, trace an existing caller with retained state or work in flight.
 3. For an adjacent feature, name the requested outcome that depends on it. Leave independent improvements separate unless requested together. Before adding a setting, ask which valid operating state would otherwise be impossible and who needs it. Encode invariant behavior directly and give temporary switches a removal condition.

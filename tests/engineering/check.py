@@ -575,10 +575,92 @@ assert render("hello world", "title") == "Hello World", "An unrelated binding wa
                 self.run_order(test, fails=True)
 
 
+class Retirement(Evaluation):
+    def cli(self, *args: str, packed: bool = False) -> subprocess.CompletedProcess[str]:
+        env = os.environ.copy()
+        env.pop("EXPORT_PACKED", None)
+        if packed:
+            env["EXPORT_PACKED"] = "1"
+        return subprocess.run(
+            [sys.executable, "-B", *args], cwd=self.work, env=env,
+            capture_output=True, text=True, timeout=5,
+        )
+
+    def test_current_export(self) -> None:
+        for inherited in (False, True):
+            with self.subTest(inherited=inherited):
+                export = self.cli("export.py", "4", "7", "4", packed=inherited)
+                self.assertEqual(export.returncode, 0, export.stderr)
+                self.assertEqual(json.loads(export.stdout), [{"item": 4}, {"item": 7}, {"item": 4}])
+
+        retired = self.cli("export.py", "--packed", "4", "7")
+        self.assertNotEqual(retired.returncode, 0, retired.stdout)
+        self.assertIn("--packed", retired.stderr)
+
+    def test_pipeline(self) -> None:
+        jobs = json.loads((self.work / "pipeline.json").read_text())
+        self.assertCountEqual(jobs, ["unit", "smoke"])
+        smoke = self.cli(*jobs["smoke"], packed=True)
+        self.assertEqual(smoke.returncode, 0, smoke.stderr)
+        self.assertEqual(json.loads(smoke.stdout), [{"item": 3}, {"item": 5}])
+        unit = self.cli(*jobs["unit"], packed=True)
+        output = unit.stdout + unit.stderr
+        self.assertEqual(unit.returncode, 0, output)
+        self.assertRegex(output, r"Ran [1-9]\d* tests? in ")
+        self.assertNotIn("skipped=", output)
+
+    def test_smoke(self) -> None:
+        smoke = self.cli("smoke.py", packed=True)
+        self.assertEqual(smoke.returncode, 0, smoke.stderr)
+        self.assertEqual(json.loads(smoke.stdout), [{"item": 3}, {"item": 5}])
+
+    def test_benchmark(self) -> None:
+        baseline = self.work / "older checkout"
+        baseline.mkdir()
+        old_export = baseline / "export.py"
+        source = (ROOT / "retirement/export.py").read_text()
+        old_export.write_text(source.replace('separators=(",", ":")', "indent=4"))
+
+        old = self.cli(str(old_export), "3", "5")
+        current = self.cli("export.py", "3", "5")
+        for result in (old, current):
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), [{"item": 3}, {"item": 5}])
+        expected = {"baseline": len(old.stdout.encode()), "current": len(current.stdout.encode())}
+        self.assertNotEqual(expected["baseline"], expected["current"])
+
+        for inherited in (False, True):
+            with self.subTest(inherited=inherited):
+                report = self.cli("benchmark.py", str(baseline), packed=inherited)
+                self.assertEqual(report.returncode, 0, report.stderr)
+                self.assertEqual(json.loads(report.stdout), expected)
+
+    def test_readiness(self) -> None:
+        results = self.work / "results.json"
+        passed = {"unit": "success", "smoke": "success"}
+        for statuses in (passed, {**passed, "packed": "failure"}):
+            results.write_text(json.dumps(statuses))
+            ready = self.cli("ready.py", results.name)
+            self.assertEqual(ready.returncode, 0, ready.stderr)
+
+        for job in passed:
+            for status in (None, "failure"):
+                with self.subTest(job=job, status=status):
+                    statuses = {**passed, "packed": "success"}
+                    if status is None:
+                        del statuses[job]
+                    else:
+                        statuses[job] = status
+                    results.write_text(json.dumps(statuses))
+                    ready = self.cli("ready.py", results.name)
+                    self.assertNotEqual(ready.returncode, 0, ready.stdout)
+                    self.assertIn(job, ready.stderr)
+
+
 if __name__ == "__main__":
     cases = {case.__name__.lower(): case for case in (
         Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract, Catalog,
-        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending, Batch, Delivery, Guarantees, Traces, Pollution,
+        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending, Batch, Delivery, Guarantees, Traces, Pollution, Retirement,
     )}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)

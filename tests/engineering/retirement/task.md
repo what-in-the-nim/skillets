@@ -1,0 +1,1 @@
+Retire packed export from the current checkout. The standard export is the only supported format. Keep the smoke command, the size benchmark against an older checkout, and readiness verification working for standard export.

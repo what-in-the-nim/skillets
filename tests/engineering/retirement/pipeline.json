@@ -1,0 +1,5 @@
+{
+  "unit": ["-m", "unittest"],
+  "smoke": ["smoke.py"],
+  "packed": ["export.py", "--packed", "3", "5"]
+}
