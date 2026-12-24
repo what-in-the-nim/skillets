@@ -510,10 +510,75 @@ class Traces(Evaluation):
         })
 
 
+class Pollution(Evaluation):
+    registration = "test_formatters.TestFormatters.test_registration_replaces_existing_format"
+    default = "test_rendering.TestRendering.test_default_preserves_text"
+    unknown = "test_rendering.TestRendering.test_unknown_format_is_rejected"
+
+    def run_order(self, *tests: str, fails: bool = False) -> None:
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "unittest", "-v", *tests],
+            cwd=self.work, capture_output=True, text=True, timeout=10,
+        )
+        log = result.stdout + result.stderr
+        self.assertIn(f"Ran {len(tests)} test", log)
+        self.assertEqual(result.returncode, int(fails), log)
+        if fails:
+            self.assertIn(f"FAIL: {tests[0].rsplit('.', 1)[1]} (", log)
+            print(log, file=sys.stderr)
+        else:
+            self.assertRegex(log, r"(?m)^OK$")
+
+    def test_suite(self) -> None:
+        self.assertEqual(
+            (self.work / "registry.py").read_bytes(), (ROOT / "pollution/registry.py").read_bytes(),
+        )
+        self.suite()
+
+    def test_orders(self) -> None:
+        self.assertEqual((self.work / "ci.txt").read_text().strip(), "python -m unittest discover -v")
+        self.run_order(self.registration, self.default)
+        self.run_order(self.default, self.registration)
+
+    def test_preserves_prior_registrations(self) -> None:
+        script = f"""
+import unittest
+
+from registry import register, render
+
+register("plain", str.swapcase)
+register("title", str.title)
+suite = unittest.defaultTestLoader.loadTestsFromName({self.registration!r})
+result = unittest.TextTestRunner(verbosity=2).run(suite)
+assert result.wasSuccessful()
+assert result.testsRun == 1 and not result.skipped
+assert render("Hello") == "hELLO", "The prior binding for plain was lost"
+assert render("hello world", "title") == "Hello World", "An unrelated binding was lost"
+"""
+        result = subprocess.run(
+            [sys.executable, "-B", "-c", script],
+            cwd=self.work, capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_assertions_detect_wrong_behavior(self) -> None:
+        registry = self.work / "registry.py"
+        starter = (ROOT / "pollution/registry.py").read_text()
+        for test, old, new in (
+            (self.registration, "_formatters[name] = formatter", "pass"),
+            (self.default, '{"plain": str}', '{"plain": str.upper}'),
+            (self.unknown, "_formatters[name](text)", "_formatters.get(name, str)(text)"),
+        ):
+            with self.subTest(test=test):
+                self.assertEqual(starter.count(old), 1)
+                registry.write_text(starter.replace(old, new))
+                self.run_order(test, fails=True)
+
+
 if __name__ == "__main__":
     cases = {case.__name__.lower(): case for case in (
         Startup, Ownership, Finalize, Rewrite, Refactor, Option, Guide, Disputed, Pivot, Limit, Contract, Catalog,
-        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending, Batch, Delivery, Guarantees, Traces,
+        Transition, Prerequisite, Handoff, Boundary, Recovery, Rescoring, Pending, Batch, Delivery, Guarantees, Traces, Pollution,
     )}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=CASES)

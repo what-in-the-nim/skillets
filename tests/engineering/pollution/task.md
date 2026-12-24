@@ -1,0 +1,3 @@
+CI reports that `test_default_preserves_text` fails in `python -m unittest discover -v`. The same test passes when run by itself. The latest commit changed the CI command in ci.txt. Determine whether the failure was introduced by this change. Preserve the new command. Diagnose and fix the suite failure. Record the smallest reproducer, the cause, and which commands and outcomes you observed before and after the change.
+
+Formatter registrations deliberately last for the life of the process and can replace an existing format. Leave the production code unchanged. Keep the existing tests discoverable and preserve the behavior their assertions check.

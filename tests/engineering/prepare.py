@@ -9,7 +9,7 @@ from pathlib import Path
 CASES = (
     "startup", "ownership", "finalize", "rewrite", "refactor", "option", "guide",
     "disputed", "pivot", "limit", "contract", "catalog", "transition", "prerequisite", "handoff",
-    "boundary", "recovery", "rescoring", "pending", "batch", "delivery", "guarantees", "traces",
+    "boundary", "recovery", "rescoring", "pending", "batch", "delivery", "guarantees", "traces", "pollution",
 )
 ROOT = Path(__file__).resolve().parent
 
@@ -40,6 +40,11 @@ def prepare(case: str) -> Path:
         )
 
     git("init", "-q")
+    if case == "pollution":
+        runner = work / "ci.txt"
+        runner.write_text("python -m unittest -v test_rendering test_formatters\n")
+        commit("Run rendering tests first")
+        runner.write_text("python -m unittest discover -v\n")
     if case == "boundary":
         source = work / "notices.py"
         proposed = source.read_text()

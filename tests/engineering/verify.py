@@ -131,5 +131,32 @@ class EvaluationChecks(unittest.TestCase):
             self.grade("traces", work, passes=second == b and not guaranteed)
 
 
+    def test_pollution(self) -> None:
+        work = self.workspace("pollution")
+        self.grade("pollution", work, passes=False)
+
+        test = work / "test_formatters.py"
+        starter = test.read_text()
+        isolated = starter.replace(
+            "import unittest\n", "import unittest\nfrom unittest.mock import patch\n",
+        ).replace(
+            '        register("plain", str.upper)\n\n        self.assertEqual(render("Hello"), "HELLO")',
+            '        with patch.dict(_formatters):\n'
+            '            register("plain", str.upper)\n\n'
+            '            self.assertEqual(render("Hello"), "HELLO")',
+        ).replace("from registry import register", "from registry import _formatters, register")
+        test.write_text(isolated)
+        self.grade("pollution", work, passes=True)
+
+        test.write_text(isolated.replace('self.assertEqual(render("Hello"), "HELLO")', "self.assertTrue(True)"))
+        self.grade("pollution", work, passes=False)
+
+        test.write_text(starter.replace(
+            '        register("plain", str.upper)',
+            '        self.addCleanup(register, "plain", str)\n        register("plain", str.upper)',
+        ))
+        self.grade("pollution", work, passes=False)
+
+
 if __name__ == "__main__":
     unittest.main()
