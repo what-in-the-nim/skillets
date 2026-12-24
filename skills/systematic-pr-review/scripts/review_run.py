@@ -8,7 +8,7 @@ import json
 import re
 from pathlib import Path
 
-from render_report import build_report, require
+from render_report import build_report, has_text, require
 from review_tools import PROFILES, load, reviewer_count, usage
 
 
@@ -34,6 +34,7 @@ def recheck(previous: Path, delta: dict, pins: dict, pr: str, risk: str) -> dict
     broad = bool(unknown or old["base_sha"] != pins["base_sha"] or old["risk"] != risk)
     invalid = [key for key, paths in dependencies.items() if broad or not paths or paths & changed]
     return {
+        "previous_base": old["base_sha"],
         "previous_head": old["head_sha"],
         "prior_findings": ledger["findings"],
         "reopen_discovery": broad,
@@ -54,8 +55,10 @@ def initialize(
     passes: list,
     previous: Path | None = None,
     delta: dict | None = None,
+    approval_policy: str | None = None,
 ) -> None:
     """Pin assignments before dispatch and seed only unexamined coverage."""
+    require(approval_policy is None or has_text(approval_policy), "Approval policy requires a nonempty source")
     pins = {key: scope[key] for key in ("base_sha", "head_sha")}
     require(
         passes and all(re.fullmatch(r"[\w-]+", p["id"]) for p in passes),
@@ -72,7 +75,10 @@ def initialize(
     if history:
         save(root / "history.json", history)
     save(root / "scope.json", scope)
-    save(root / "assignments.json", {**pins, "passes": passes, "pr": pr, "risk": risk})
+    assignments = {**pins, "passes": passes, "pr": pr, "risk": risk}
+    if approval_policy:
+        assignments["approval_policy"] = approval_policy
+    save(root / "assignments.json", assignments)
     save(
         root / "judgment.json",
         {
@@ -143,6 +149,8 @@ def adjudicate(root: Path, judgment: dict, pins: dict) -> dict:
     if (root / "history.json").exists():
         prior = load(root / "history.json")
         require(judgment["previous_head"] == prior["previous_head"], "Wrong prior head")
+        if "previous_base" in prior:
+            require(judgment.get("previous_base") == prior["previous_base"], "Wrong prior base")
         require(
             set(prior["invalidated_obligations"]) <= set(judgment["invalidated_obligations"])
             and {o["id"] for o in prior["obligations"]} <= {o["id"] for o in judgment["obligations"]},
@@ -284,6 +292,8 @@ def assemble(root: Path, head: str, *, independent: bool = False) -> dict:
         "phase": "verification" if "previous_head" in judgment else "discovery",
         "models": models,
         "usage": metrics,
+        "approval_policy": assigned.get("approval_policy"),
+        "fresh_context": independent,
     }
     package = validate_evidence(root, review)
     report = build_report(
@@ -324,6 +334,7 @@ def main() -> None:
     init.add_argument("--concern", action="append")
     init.add_argument("--previous", type=Path)
     init.add_argument("--delta", help="Fix inventory when retaining full scope")
+    init.add_argument("--approval-policy", help="Source of a fresh-context review requirement")
     evidence = commands.add_parser("evidence")
     evidence.add_argument("root", type=Path)
     evidence.add_argument("package")
@@ -354,6 +365,7 @@ def main() -> None:
                 passes,
                 args.previous,
                 load(args.delta) if args.delta else None,
+                args.approval_policy,
             )
         elif args.command == "evidence":
             import_evidence(args.root, load(args.package))

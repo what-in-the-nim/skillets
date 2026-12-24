@@ -210,7 +210,8 @@ def lifecycle_coverage(review):
         status != 'UNVERIFIED' for _, _, _, status in rows)
 
 
-def build_report(d, scope=None, accepted_findings=None, *, final_head=None, candidate_passes=(), assignments=None, public=False):
+def build_report(d, scope=None, accepted_findings=None, *, final_head=None, candidate_passes=(), assignments=None,
+                 public=False, approval_policy: str | None = None):
     for k in ('pr', 'base_sha', 'head_sha', 'phase', 'risk', 'summary', 'round_cap', 'clean_required', 'budget_exhausted', 'obligations', 'checks', 'models', 'limitations', 'independence'):
         require(k in d, f'Missing field: {k}')
     require(re.fullmatch(r'[A-Za-z0-9_.:/#-]+', str(d['pr'])), 'Invalid PR identifier')
@@ -240,6 +241,8 @@ def build_report(d, scope=None, accepted_findings=None, *, final_head=None, cand
                 'Adjudication must match the reviewed PR and base')
         if d['phase'] == 'verification':
             require(FULL_SHA.fullmatch(d['previous_head']), 'Verification requires a full previous head SHA')
+            if 'previous_base' in d:
+                require(FULL_SHA.fullmatch(d['previous_base']), 'Verification requires a full previous base SHA')
         rounds = pass_receipts(d, assignments, candidate_passes)
     if isinstance(accepted_findings, dict):
         require(not accepted_findings.get('requires_adjudication'), 'Finding adjudication is incomplete')
@@ -263,7 +266,17 @@ def build_report(d, scope=None, accepted_findings=None, *, final_head=None, cand
     for o in obs:
         require(o['status'] in ('PASS','FAIL','NA','UNVERIFIED'), 'Invalid obligation status')
         require(bool(o['evidence'].strip()), 'Obligation evidence required')
-    for c in d['checks']:
+    approval_policy = d.get('approval_policy') if approval_policy is None else approval_policy
+    require(approval_policy is None or has_text(approval_policy), 'Approval policy requires a nonempty source')
+    fresh_context_required = approval_policy is not None
+    fresh_context_attested = d.get('fresh_context') is True
+    check_results = list(d['checks'])
+    if fresh_context_required:
+        attestation = 'Attested at finalization' if fresh_context_attested else 'Finalization attestation missing'
+        check_results.append({'name': 'Fresh-context review', 'required': True,
+                              'result': 'PASS' if fresh_context_attested else 'NOT RUN',
+                              'evidence': f'{attestation}. Required by {approval_policy}.'})
+    for c in check_results:
         require(c['result'] in ('PASS','FAIL','NOT RUN') and type(c['required']) is bool, 'Invalid check')
     opened = [f for f in fs if f['status']!='RESOLVED']
     applicable = [o for o in obs if o['status']!='NA']
@@ -272,8 +285,8 @@ def build_report(d, scope=None, accepted_findings=None, *, final_head=None, cand
     lifecycle, lifecycle_complete = lifecycle_coverage(d)
     incomplete = (final_head is None or bool(incomplete_passes) or not files_complete or not lifecycle_complete or d['budget_exhausted']
                   or not obs or examined != len(applicable)
-                  or clean_rounds < d['clean_required'] or any(c['required'] and c['result']=='NOT RUN' for c in d['checks']))
-    blocked = any(f['blocking'] for f in opened) or any(o['status']=='FAIL' for o in obs) or any(c['required'] and c['result']=='FAIL' for c in d['checks'])
+                  or clean_rounds < d['clean_required'] or any(c['required'] and c['result']=='NOT RUN' for c in check_results))
+    blocked = any(f['blocking'] for f in opened) or any(o['status']=='FAIL' for o in obs) or any(c['required'] and c['result']=='FAIL' for c in check_results)
     verdict = 'CHANGES_REQUIRED' if blocked else 'INCOMPLETE' if incomplete else 'NO_BLOCKING_FINDINGS'
     human = d['risk']=='CRITICAL'
     title = 'AI Fix Verification' if fix_from else 'AI PR Review'
@@ -286,6 +299,7 @@ def build_report(d, scope=None, accepted_findings=None, *, final_head=None, cand
     ]
     verification = d['phase'] == 'verification'
     tracking = []
+    prior_base = d.get('previous_base')
     if verification:
         require(all(key in d for key in ('previous_head', 'tracking', 'invalidated_obligations')),
                 'Verification requires previous_head, tracking, invalidated_obligations')
@@ -297,7 +311,7 @@ def build_report(d, scope=None, accepted_findings=None, *, final_head=None, cand
                    [(o['id'], o['obligation'], o['evidence'], o['status']) for o in obs])
     obligation_count = f'{examined}/{len(applicable)} applicable obligations examined. This is not proof of correctness.'
     checks = table(['Check', 'Required', 'Result', 'Evidence'],
-                   [(c['name'], c['required'], c['result'], c['evidence']) for c in d['checks']]) if d['checks'] else 'No checks recorded.'
+                   [(c['name'], c['required'], c['result'], c['evidence']) for c in check_results]) if check_results else 'No checks recorded.'
     limitations = list(d['limitations'])
     if incomplete_passes:
         limitations.append('Incomplete passes: ' + ', '.join(incomplete_passes))
@@ -308,6 +322,7 @@ def build_report(d, scope=None, accepted_findings=None, *, final_head=None, cand
     limits = '\n'.join('- ' + cell(x) for x in limitations) or 'None reported.'
     warnings = ' '.join(message for applies, message in (
         (human, 'Human review required.'), (incomplete, 'Review remains incomplete.'),
+        (fresh_context_required and not fresh_context_attested, 'Fresh-context review attestation required for approval.'),
     ) if applies)
     if public:
         headline = {'CHANGES_REQUIRED': 'Changes requested', 'INCOMPLETE': 'Review incomplete',
@@ -316,7 +331,7 @@ def build_report(d, scope=None, accepted_findings=None, *, final_head=None, cand
             headline = 'Fix verdict — ' + headline
         counts = [f'`{d["head_sha"][:8]}`', f'{len(blockers)} blocking findings',
                   f'{len(opened) - len(blockers)} nonblocking']
-        check_counts = Counter(c['result'] for c in d['checks'])
+        check_counts = Counter(c['result'] for c in check_results)
         check_summary = ', '.join(f'{check_counts[result]} {label}' for result, label in
                                   [('PASS', 'passed'), ('FAIL', 'failed'), ('NOT RUN', 'not run')] if check_counts[result])
         lines = [f'## {headline}', ' · '.join(counts), cell(d['summary']), warnings,
@@ -342,6 +357,8 @@ def build_report(d, scope=None, accepted_findings=None, *, final_head=None, cand
         if reconciliation:
             context.append(reconciliation)
         if verification:
+            if prior_base:
+                context.append(f"**Previous base:** `{cell(prior_base)}`")
             context += [f"**Previous head:** `{cell(d['previous_head'])}`",
                         '**Invalidated obligations:** ' + cell(d['invalidated_obligations'])]
             ids = {f['id'] for f in fs}
@@ -364,7 +381,10 @@ def build_report(d, scope=None, accepted_findings=None, *, final_head=None, cand
                   '## Verification checks', checks]
         lines += ['## Review execution and cost','<details>\n<summary>Models, effort and usage</summary>',table(['Role / round','Actual model','Actual effort','New findings'],[(m['role'],m.get('model','unknown'),m.get('effort','unknown'),m.get('new_findings','unknown')) for m in d['models']]),f"- Independence: {cell(d['independence'])}\n- Usage: {cell(d.get('usage','unavailable'))}\n- Budget exhausted: {d['budget_exhausted']}",'</details>']
         if verification:
-            lines += ['## Remediation tracking',f"Previous head: {cell(d['previous_head'])}",table(['ID','Previous','Current','Evidence'],[(t['id'],t['previous'],t['current'],t['evidence']) for t in tracking]),'New finding origins: '+', '.join(f'{origin}: '+(', '.join(cell(f['id']) for f in fs if f['origin']==origin) or 'none') for origin in ('MISSED','INTRODUCED','PRE_EXISTING')),'Invalidated obligations: '+cell(d['invalidated_obligations'])]
+            lines.append('## Remediation tracking')
+            if prior_base:
+                lines.append(f'Previous base: {cell(prior_base)}')
+            lines += [f"Previous head: {cell(d['previous_head'])}",table(['ID','Previous','Current','Evidence'],[(t['id'],t['previous'],t['current'],t['evidence']) for t in tracking]),'New finding origins: '+', '.join(f'{origin}: '+(', '.join(cell(f['id']) for f in fs if f['origin']==origin) or 'none') for origin in ('MISSED','INTRODUCED','PRE_EXISTING')),'Invalidated obligations: '+cell(d['invalidated_obligations'])]
         lines += ['## Limitations', limits, '## Fix verdict' if fix_from else '## Merge recommendation', f'**{verdict}**',
                   'Resolve blocking findings and failed checks.' if blocked else 'Complete outstanding coverage and checks.' if incomplete else 'No blocking findings identified in the reviewed scope.',
                   'Human review required.' if human else '', 'Review remains incomplete.' if incomplete else '']

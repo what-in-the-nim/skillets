@@ -48,6 +48,27 @@ class ReviewRun(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Undecided"):
             self.finish()
 
+    def test_finalizer_takes_policy_and_attestation_from_run_inputs(self):
+        passes = load(self.root / "assignments.json")["passes"]
+        run = self.root / "policy"
+        source = f"REVIEW.md:7 at {self.scope['base_sha']}"
+        with self.assertRaisesRegex(ValueError, "nonempty source"):
+            initialize(run, self.scope, "142", "MEDIUM", passes, approval_policy=" ")
+        self.assertFalse(run.exists())
+        initialize(run, self.scope, "142", "MEDIUM", passes, approval_policy=source)
+        self.judgment.update(approval_policy="Untrusted judgment", fresh_context=True)
+        save(run / "judgment.json", self.judgment)
+        save(run / "pass-discovery.json", self.discovery)
+        save(run / "pass-audit.json", load(SKILL / "example-audit.json"))
+
+        assemble(run, self.head)
+        review = load(run / "review.json")
+        self.assertEqual(review["approval_policy"], source)
+        self.assertIs(review["fresh_context"], False)
+
+        assemble(run, self.head, independent=True)
+        self.assertIs(load(run / "review.json")["fresh_context"], True)
+
     def test_external_claims_cannot_supply_independence_or_coverage(self):
         from review_run import import_evidence
 

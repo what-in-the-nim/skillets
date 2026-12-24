@@ -1,3 +1,5 @@
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -10,7 +12,7 @@ from unittest.mock import Mock, patch
 SKILL = Path(__file__).resolve().parents[1] / 'skills' / 'systematic-pr-review'
 sys.path.insert(0, str(SKILL / 'scripts'))
 
-from review_tools import publish, submit_verdict
+from review_tools import main, publish, submit_verdict
 
 
 class PublicationTests(unittest.TestCase):
@@ -117,6 +119,58 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(result['review_state'], 'APPROVED')
         self.assertEqual(self.reviews[9]['state'], 'APPROVED')
         self.assertEqual(self.reviews[9]['body'], result['url'])
+
+    def test_required_fresh_context_leaves_clean_review_incomplete_without_attestation(self):
+        self.clean_review()
+        review = self.inputs['review']
+        review.update(approval_policy='Repository review rules', independence='Fresh-context review completed')
+
+        result = publish(self.args)
+
+        self.assertEqual(result['review_state'], 'COMMENT')
+        self.assertEqual(self.reviews[result['review_id']]['body'], result['url'])
+        body = self.comments[result['comment_id']]['body']
+        self.assertTrue(body.startswith('## Review incomplete'))
+        self.assertIn('| Fresh-context review | True | NOT RUN |', body)
+        self.assertIn('Repository review rules', body)
+
+    def test_required_fresh_context_rejects_truthy_text_as_attestation(self):
+        self.clean_review()
+        self.inputs['review'].update(approval_policy='Repository review rules', fresh_context='true')
+
+        result = publish(self.args)
+
+        self.assertEqual(result['review_state'], 'COMMENT')
+
+    def test_publisher_cli_uses_current_policy_and_approves_attested_review(self):
+        self.clean_review()
+        self.inputs['review'].update(approval_policy='Recorded review rules', fresh_context=True)
+        argv = ['review_tools.py', 'publish', 'review', '--confirm', '--provider', 'gitea', '--remote', 'origin',
+                '--scope', 'scope', '--accepted-findings', 'accepted', '--assignments', 'assignments',
+                '--candidate-pass', 'discovery', '--candidate-pass', 'audit', '--approval-policy', 'Current review rules']
+
+        with patch.object(sys, 'argv', argv), redirect_stdout(StringIO()) as stdout:
+            main()
+
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(result['review_state'], 'APPROVED')
+        body = self.comments[result['comment_id']]['body']
+        self.assertIn('| Fresh-context review | True | PASS |', body)
+        self.assertIn('Current review rules', body)
+        self.assertNotIn('Recorded review rules', body)
+
+    def test_required_fresh_context_preserves_changes_requested_for_blockers(self):
+        self.args.approval_policy = 'Repository review rules'
+        review = self.inputs['review']
+        review['obligations'][0]['status'] = 'PASS'
+        review['checks'][0]['result'] = 'PASS'
+
+        result = publish(self.args)
+
+        self.assertEqual(result['review_state'], 'REQUEST_CHANGES')
+        body = self.comments[result['comment_id']]['body']
+        self.assertTrue(body.startswith('## Changes requested'))
+        self.assertIn('| Fresh-context review | True | NOT RUN |', body)
 
     def test_fix_only_rereview_edits_the_same_comment_at_the_new_head(self):
         self.clean_review()

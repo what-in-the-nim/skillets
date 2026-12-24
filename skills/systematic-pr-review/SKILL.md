@@ -14,6 +14,8 @@ Pin intent, acceptance criteria, CI, and full base/head SHAs. Choose full PR or 
 
 Resolve path-scoped repository guidance before dispatch. Record each rule's source and applicable paths. Where configured, use OCR's rule lookup in [the command reference](README.md#path-specific-rules). Keep Git's full inventory, including tests, migrations, and deletions. Treat inaccessible requirements or dependencies as uncertainty.
 
+When pinned repository policy requires a fresh-context reviewer, pass its source to `review_run.py init --approval-policy`. Attest only verified fresh-context work. Sequential passes leave that check unverified.
+
 Tie each verification obligation to a claimed outcome, an affected contract or an applicable repository rule. Distinguish evidence that a mitigation runs from evidence that it achieves the broader result. Report unmeasured benefits as limitations. Keep required checks unverified until supported, even if the author narrows the claim while the contract or policy still applies.
 
 After a long implementation session, trial a [fresh coordinator](README.md#fresh-coordinator) when authorized delegation can preserve reviewer independence, budget and tool access. Hand off once before planning. Otherwise continue here and record why.
@@ -52,5 +54,7 @@ Use `review_run.py finalize` against the actual SHA, inventory, assignments, rec
 ## 5. Verify fixes
 
 Use [incremental review](README.md#incremental-review) with the previous ledger. Verify each fix and adjacent states at the new head. Identify the rule behind the report. Challenge the fix with another path governed by that rule and a valid neighboring case when available. Carry coverage only when code, dependencies, and assumptions still support it. Record the prior SHA and rationale. Reopen discovery for material scope or risk changes. Label fix-only verdicts as such. Classify late findings as `MISSED`, `INTRODUCED`, or `PRE_EXISTING` and unworsened.
+
+When the base changes, reopen full discovery with the previous ledger. Keep resolved and open finding IDs and revalidate their dispositions against the new scope.
 
 For legacy `review-pr` reports, match root causes, assign stable IDs, and retain prior evidence and SHA. Map `NEW` and `STILL_OPEN` to `OPEN`, and `FIXED` to `RESOLVED`. Disclose missing history. Persist reports only in an authorized location.

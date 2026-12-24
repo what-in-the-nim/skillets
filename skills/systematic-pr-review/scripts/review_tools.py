@@ -170,7 +170,8 @@ def publish(args):
     review, scope, accepted, assignments = map(load, (args.review, args.scope, args.accepted_findings, args.assignments))
     passes = [load(path) for path in args.candidate_pass]
     report = build_report(review, scope, accepted, final_head=review['head_sha'],
-                          candidate_passes=passes, assignments=assignments, public=True)
+                          candidate_passes=passes, assignments=assignments, public=True,
+                          approval_policy=getattr(args, 'approval_policy', None))
     pr = str(review['pr'])
     if not pr.isascii() or not pr.isdecimal() or int(pr) < 1:
         raise ValueError('Positive numeric PR required')
@@ -250,6 +251,7 @@ def main():
     q.add_argument('--url'); q.add_argument('--owner'); q.add_argument('--repo')
     q.add_argument('--confirm', action='store_true')
     q.add_argument('--comment-only', action='store_true')
+    q.add_argument('--approval-policy', metavar='SOURCE', help='Source of a policy requiring fresh-context review for approval')
     q.add_argument('--scope', required=True, help='Pinned Git inventory from collect')
     q.add_argument('--accepted-findings', required=True, help='Adjudicated findings and candidate decisions')
     q.add_argument('--candidate-pass', action='append', required=True, help='One reviewer pass JSON file (repeat for all passes)')
