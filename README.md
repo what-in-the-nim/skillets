@@ -14,7 +14,7 @@ Personal, reusable skills for agentic coding.
 - [`drone`](skills/drone/SKILL.md) — Drone CI build inspection, failed-step evidence collection, and verification for the requested commit.
 - [`systematic-pr-review`](skills/systematic-pr-review/SKILL.md) — user-invoked PR and branch review with evidence tracking and fix verification. Invoke as `$systematic-pr-review 123` for PR 123.
 - [`skill-improvement`](skills/skill-improvement/SKILL.md) — user-invoked skill to record real runs, compare friction and cost, and refine the skill with a follow-up check.
-- [`orchestrate`](skills/orchestrate/SKILL.md) — `win-mode` calls this skill when delegation can save context, cost or time. The lead owns decisions, coordination and acceptance. Luna High handles bounded evidence gathering and Sol High handles engineering, review and verification. Invoke `$orchestrate Implement this ticket` to keep the lead role active across follow-ups.
+- [`orchestrate`](skills/orchestrate/SKILL.md) — `win-mode` calls this skill when delegation can save context, cost or time. The lead owns decisions, coordination and acceptance. Luna High collects evidence and monitors jobs. Sol High handles implementation, integration, verification and independent review. Invoke `$orchestrate Implement this ticket` to keep the lead role active across follow-ups.
 - [`quick-refactor`](skills/quick-refactor/SKILL.md) — Sol proposes three choices; the user selects before detailed redesign. Python generates HTML with content-selected visualizations.
 
 ## Production engineering defaults
